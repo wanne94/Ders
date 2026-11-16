@@ -24,5 +24,5 @@ module.exports = {
     '/node_modules/',
     '/.next/',
   ],
-  moduleDirectories: ['node_modules', '<rootDir>', '<rootDir>/server/node_modules'],
+  moduleDirectories: ['node_modules', '<rootDir>'],
 };
