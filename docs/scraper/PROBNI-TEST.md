@@ -1,6 +1,6 @@
 # Probni test FB scrapera: upute
 
-Izvor je samo Playwright. **Nema automatske kontrole preskočenih objava**, pa je ručna referenca jedina provjera potpunosti: popisati *sve* nove objave na sve 3 stranice.
+Izvor je samo Playwright. **Nema automatske kontrole preskočenih objava**, pa je ručna referenca jedina provjera potpunosti: popisati *sve* nove objave na sve 4 stranice.
 
 Dizajn: [spec](../superpowers/specs/2026-11-30-fb-scraper-probni-test-design.md). Testirati samo stranice za koje postoji dozvola.
 
@@ -9,7 +9,7 @@ Dizajn: [spec](../superpowers/specs/2026-11-30-fb-scraper-probni-test-design.md)
 Iz roota repoa:
 
 ```bash
-node server/scripts/fb-poc.js <url1> <url2> <url3>
+node server/scripts/fb-poc.js <url1> <url2> <url3> <url4>
 ```
 
 Rezultati su u `server/scripts/fb-poc-output/` (nije u gitu): `run-*.json`, `summary.log`, `state.json`. Run bez `finishedAt` znači da je pokretanje prekinuto.
@@ -31,7 +31,7 @@ https://www.facebook.com/<stranica>,2026-12-01T20:00:00+01:00,https://www.facebo
 node server/scripts/fb-poc-report.js server/scripts/fb-poc-output referenca.csv <početak YYYY-MM-DD>
 ```
 
-Računa se prvi run svakog termina (08:00–08:14 i 20:00–20:14, lokalno vrijeme) kroz 14 dana od datuma početka. Ručna pokretanja i ponavljanja se ne računaju, ni za pokrivenost. Blokada se računa uvijek, pa folder s blokadom iz ranijih proba treba arhivirati prije novog testa. Svaki termin mora obraditi ista 3 linka.
+Računa se prvi run svakog termina (08:00–08:14 i 20:00–20:14, lokalno vrijeme) kroz 14 dana od datuma početka. Ručna pokretanja i ponavljanja se ne računaju, ni za pokrivenost. Blokada se računa uvijek, pa folder s blokadom iz ranijih proba treba arhivirati prije novog testa. Svaki termin mora obraditi ista 4 linka.
 
 ## Blokada
 
@@ -50,7 +50,7 @@ Radi samo dok su računar i WSL upaljeni. Prije dodavanja:
 Zatim `crontab -e`:
 
 ```cron
-0 8,20 * * * cd <repo> && /usr/bin/flock -n /tmp/ders-fb-poc.lock /usr/bin/timeout 12m <apsolutna-putanja-do-node> server/scripts/fb-poc.js <url1> <url2> <url3> >> server/scripts/fb-poc-output/cron.log 2>&1 # ders-fb-poc
+0 8,20 * * * cd <repo> && /usr/bin/flock -n /tmp/ders-fb-poc.lock /usr/bin/timeout 12m <apsolutna-putanja-do-node> server/scripts/fb-poc.js <url1> <url2> <url3> <url4> >> server/scripts/fb-poc-output/cron.log 2>&1 # ders-fb-poc
 ```
 
 Uklanjanje po završetku: `crontab -e` i obrisati red s oznakom `ders-fb-poc`.

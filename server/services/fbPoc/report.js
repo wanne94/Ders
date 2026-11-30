@@ -11,7 +11,7 @@ const ratio = (part, total) => (total ? part / total : 0);
 const SLOT_HOURS = [8, 20];
 const SLOT_GRACE_MIN = 15;
 const TEST_DAYS = 14;
-const PAGE_COUNT = 3;
+const PAGE_COUNT = 4;
 
 // Prvi run svakog termina unutar testa. Ručna pokretanja i ponavljanja se ne računaju.
 function scheduledRuns(runs, start) {
@@ -31,7 +31,7 @@ function scheduledRuns(runs, start) {
 
 const pageSet = (run) => run.pages.map((p) => p.page.toLowerCase()).sort().join(' ');
 
-// Najčešći skup stranica među terminima; mora imati tačno 3 stranice
+// Najčešći skup stranica među terminima; mora imati tačno 4 stranice
 function expectedPageSet(runs) {
   const counts = new Map();
   for (const run of runs) counts.set(pageSet(run), (counts.get(pageSet(run)) || 0) + 1);

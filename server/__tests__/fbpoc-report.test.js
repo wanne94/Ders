@@ -4,7 +4,7 @@ const PAGE = 'https://www.facebook.com/primjer';
 const link = (id) => `${PAGE}/posts/${id}`;
 const post = (postedAt, id) => ({ postedAt, url: id ? link(id) : null, text: '' });
 const page = ({ posts = [], warnings = [], ok = true, url = PAGE } = {}) => ({ page: url, ok, warnings, posts });
-const others = () => [page({ url: `${PAGE}-b` }), page({ url: `${PAGE}-c` })];
+const others = () => [page({ url: `${PAGE}-b` }), page({ url: `${PAGE}-c` }), page({ url: `${PAGE}-d` })];
 const run = (pages = [page()], extra = {}) => ({ finishedAt: 'b', blocked: false, pages: [...pages, ...others()], ...extra });
 const START = '2026-12-01';
 // n-ti termin testa, lokalno 08:00 ili 20:00
@@ -136,12 +136,12 @@ describe('termini', () => {
   test('run s manje stranica ili drugom stranicom nije uspješan', () => {
     const list = scheduled(20);
     list[1] = { ...list[1], pages: list[1].pages.slice(0, 1) };
-    list[2] = { ...list[2], pages: [...list[2].pages.slice(0, 2), page({ url: `${PAGE}-x` })] };
+    list[2] = { ...list[2], pages: [...list[2].pages.slice(0, 3), page({ url: `${PAGE}-x` })] };
     expect(buildReport(list, references).successRate).toBe(0.9);
   });
 
-  test('ako se redovno prate manje od 3 stranice, test ne prolazi', () => {
-    const list = scheduled(20).map((r) => ({ ...r, pages: r.pages.slice(0, 2) }));
+  test('ako se redovno prate manje od 4 stranice, test ne prolazi', () => {
+    const list = scheduled(20).map((r) => ({ ...r, pages: r.pages.slice(0, 3) }));
     expect(buildReport(list, references)).toMatchObject({ successRate: 0, passed: false });
   });
 });
