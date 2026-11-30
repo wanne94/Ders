@@ -116,3 +116,6 @@ web/.next/
 server/combined.log
 server/error.log
 *.log
+
+# Izlaz FB probnog testa (tuđi sadržaj)
+server/scripts/fb-poc-output/
