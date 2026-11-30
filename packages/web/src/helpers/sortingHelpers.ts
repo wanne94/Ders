@@ -1,5 +1,7 @@
 // Sorting helper functions for lectures, daije, and organizations
 
+import { getStartTime } from '../utils/dataHelpers';
+
 // Sort lectures by status priority: U toku -> Uskoro -> Prošlo
 export const sortLecturesByStatus = (lectures: any[]): any[] => {
   if (!Array.isArray(lectures)) return [];
@@ -16,8 +18,9 @@ export const sortLecturesByStatus = (lectures: any[]): any[] => {
       const lectureDateTime = new Date(lecture.date);
       
       // Bez satnice: ostaje aktuelno do kraja dana
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         if (!isNaN(hours) && !isNaN(minutes)) {
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
@@ -65,8 +68,8 @@ export const sortLecturesByStatus = (lectures: any[]): any[] => {
       return dateB.getTime() - dateA.getTime();
     } else if (statusA === 'utoku') {
       // Active lectures: sort by time if available
-      if (a.time && b.time) {
-        return a.time.localeCompare(b.time);
+      if (getStartTime(a) && getStartTime(b)) {
+        return getStartTime(a).localeCompare(getStartTime(b));
       }
       return 0;
     } else {
@@ -86,8 +89,9 @@ export const sortLecturesByTimeProximity = (lectures: any[]): any[] => {
       const lectureDateTime = new Date(lecture.date);
       
       // If lecture has time, parse and add it to the date
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
         // Bez satnice: ostaje aktuelno do kraja dana
@@ -232,8 +236,9 @@ export const sortOrganizationsByLectureProximity = (organizations: any[], lectur
       uniqueLectures.forEach((lecture: any) => {
         const lectureDateTime = new Date(lecture.date);
         
-        if (lecture.time) {
-          const [hours, minutes] = lecture.time.split(':').map(Number);
+        const startTime = getStartTime(lecture);
+        if (startTime) {
+          const [hours, minutes] = startTime.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
           lectureDateTime.setHours(23, 59, 59, 999);
@@ -336,8 +341,9 @@ export const sortDaijeByLectureProximity = (daije: any[], lectures: any[]): any[
       uniqueLectures.forEach((lecture: any) => {
         const lectureDateTime = new Date(lecture.date);
         
-        if (lecture.time) {
-          const [hours, minutes] = lecture.time.split(':').map(Number);
+        const startTime = getStartTime(lecture);
+        if (startTime) {
+          const [hours, minutes] = startTime.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
           lectureDateTime.setHours(23, 59, 59, 999);
@@ -436,8 +442,9 @@ export const sortAllDaijeWithActivePriority = (daije: any[], lectures: any[]): a
     const hasActiveLecture = uniqueLectures.some((lecture: any) => {
       const lectureDateTime = new Date(lecture.date);
       
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
         lectureDateTime.setHours(23, 59, 59, 999);
