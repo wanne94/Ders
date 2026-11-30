@@ -1,4 +1,4 @@
-// Dohvat za probni test. Bez logina i bez izmjene User-Agenta; odgovori se samo čitaju.
+// Dohvat FB stranice (koriste ga uvoz i probni test). Bez logina i bez izmjene User-Agenta; odgovori se samo čitaju.
 const MAX_SCROLLS = 4;
 const CAPTURE_TIMEOUT_MS = 20000;
 const LOGIN_WALL = '[role="dialog"] input[name="pass"]';

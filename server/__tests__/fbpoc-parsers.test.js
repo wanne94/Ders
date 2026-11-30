@@ -1,4 +1,4 @@
-const { parseFeed } = require('../services/fbPoc/parseFeed');
+const { parseFeed } = require('../services/scraper/fbParseFeed');
 
 // Svi uzorci su izmišljeni
 const node = (id, time, text, extra = {}) => ({

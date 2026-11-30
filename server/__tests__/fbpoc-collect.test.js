@@ -1,4 +1,4 @@
-const { BlockedError, assertNotBlocked, collectBrowser } = require('../services/fbPoc/collect');
+const { BlockedError, assertNotBlocked, collectBrowser } = require('../services/scraper/fbCollect');
 
 const PAGE = 'https://www.facebook.com/primjer';
 

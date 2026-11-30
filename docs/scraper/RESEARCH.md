@@ -1,5 +1,7 @@
 # Vlastiti Facebook scraper za ders.ba: istraživanje
 
+> **Napomena (2026-11-30):** Apify je uklonjen iz projekta; uvoz koristi samo Playwright i samo FB objave. Vidi [dizajn](../superpowers/specs/2026-11-30-playwright-scraper-design.md) i [nalaze](NALAZI-2026-11-30.md). Tekst ispod je istorijski i nije mijenjan.
+
 **Datum:** 2026-11-30 · **Status:** za diskusiju, ništa nije implementirano
 
 > **Dopuna istog dana:** [ISTRAGA-nepotpuni-rezultati.md](ISTRAGA-nepotpuni-rezultati.md) istražuje nepotpune rezultate, Page Plugin, tuđi kod i HTTP test s VPS-a. **Dok se ne utvrdi pouzdan način prikupljanja, ne kombinuju se plugin i Playwright i ne razvija se sistem**; odjeljci 6–9 su zato samo skice.

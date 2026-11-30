@@ -11,7 +11,7 @@ import api from '@/utils/axiosConfig';
 import { getToken } from '@/utils/authHelpers';
 import { getImageUrl } from '@/utils/imageUtils';
 
-const SOURCE_LABELS = { fb_post: 'FB objava', fb_event: 'FB event', ig_post: 'Instagram' };
+const SOURCE_LABELS = { fb_post: 'FB objava' };
 const errorMessage = (error) => error.response?.data?.message || error.message;
 
 const toForm = ({ extracted = {}, matchedDaijaId, organizationId }) => ({

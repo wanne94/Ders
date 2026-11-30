@@ -119,3 +119,6 @@ server/error.log
 
 # Izlaz FB probnog testa (tuđi sadržaj)
 server/scripts/fb-poc-output/
+
+# Oznaka blokade FB uvoza
+server/scripts/scrape-state/

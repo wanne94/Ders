@@ -5,7 +5,9 @@ const { matchDaija } = require('./matchDaija');
 
 async function processItem(item, { daije, confirm, deps }) {
   // Prije skidanja i Claude poziva, da se ne plaća ponovo za viđene objave
-  if (await ScrapedLecture.exists({ sourceUrl: item.sourceUrl })) return { status: 'duplicate' };
+  const keys = [{ sourceUrl: item.sourceUrl }];
+  if (item.postId) keys.push({ postId: item.postId });
+  if (await ScrapedLecture.exists({ $or: keys })) return { status: 'duplicate' };
 
   let imageBuffer = null;
   let error;
@@ -43,6 +45,7 @@ async function processItem(item, { daije, confirm, deps }) {
     await ScrapedLecture.create({
       source: item.source,
       sourceUrl: item.sourceUrl,
+      postId: item.postId || undefined,
       organizationId: item.org?._id,
       rawText: item.text,
       rawImageUrl: item.imageUrl || undefined,

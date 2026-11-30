@@ -59,15 +59,17 @@ describe('classify', () => {
   test('predavanje danas ili u budućnosti → pending', () => {
     expect(classify({ ...base, date: today }, today)).toBe('pending');
   });
-  test('bez datuma → pending (admin dopunjava)', () => {
-    expect(classify({ ...base, date: null }, today)).toBe('pending');
-  });
   test('nije predavanje ili je prošlo → skipped', () => {
     expect(classify({ ...base, isLecture: false }, today)).toBe('skipped');
     expect(classify({ ...base, date: '2026-11-29' }, today)).toBe('skipped');
   });
-  test('ponavljajuće predavanje s prošlim datumom → pending', () => {
-    expect(classify({ ...base, date: '2026-11-29', recurring: true }, today)).toBe('pending');
+  test('bez datuma → skipped, i kad se ponavlja ("svakog petka")', () => {
+    expect(classify({ ...base, date: null }, today)).toBe('skipped');
+    expect(classify({ ...base, date: null, recurring: true }, today)).toBe('skipped');
+  });
+  test('ponavljajuće: prolazi s budućim datumom, ne prolazi s prošlim', () => {
+    expect(classify({ ...base, date: '2026-12-04', recurring: true }, today)).toBe('pending');
+    expect(classify({ ...base, date: '2026-11-29', recurring: true }, today)).toBe('skipped');
   });
 });
 

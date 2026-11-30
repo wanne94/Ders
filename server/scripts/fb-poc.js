@@ -4,8 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('@playwright/test');
 const { runAll } = require('../services/fbPoc/runPage');
-const { collectBrowser } = require('../services/fbPoc/collect');
-const { normalizeSourceUrl } = require('../services/scraper/apifySource');
+const { collectBrowser } = require('../services/scraper/fbCollect');
+const { normalizeSourceUrl } = require('../services/scraper/facebookUrl');
 
 function parseArgs(argv) {
   let outDir = path.join(__dirname, 'fb-poc-output');
@@ -13,7 +13,7 @@ function parseArgs(argv) {
   for (const arg of argv) {
     if (arg.startsWith('--out=')) outDir = path.resolve(arg.slice('--out='.length));
     else {
-      const url = normalizeSourceUrl(arg, 'facebook');
+      const url = normalizeSourceUrl(arg);
       if (!url) throw new Error(`Neispravan FB link ili opcija: ${arg}`);
       pages.push(url);
     }

@@ -1,9 +1,9 @@
 // Jedno pokretanje probnog testa: Playwright po stranici i zapis rezultata.
 const fs = require('fs');
 const path = require('path');
-const { parseFeed } = require('./parseFeed');
-const { BlockedError } = require('./collect');
-const { normalizeSourceUrl } = require('../scraper/apifySource');
+const { parseFeed } = require('../scraper/fbParseFeed');
+const { BlockedError } = require('../scraper/fbCollect');
+const { normalizeSourceUrl } = require('../scraper/facebookUrl');
 
 async function runPage(pageUrl, seenPostTimes, deps) {
   const errors = [];
@@ -14,7 +14,7 @@ async function runPage(pageUrl, seenPostTimes, deps) {
     const collected = await deps.browser();
     stoppedBecause = collected.stoppedBecause;
     const parsed = parseFeed(collected.payloads);
-    posts = parsed.posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url, 'facebook') }));
+    posts = parsed.posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url) }));
     if (!posts.length) errors.push('Browser: 0 objava');
     if (parsed.unparsed) warnings.push(`Neparsiranih dijelova: ${parsed.unparsed}`);
     if (collected.captureErrors) warnings.push(`Nesnimljenih odgovora: ${collected.captureErrors}`);

@@ -32,6 +32,7 @@ Izvori su tekst objave i plakat. Ako se razlikuju, prednost ima plakat, a razlik
 Halke (npr. halka Kur'ana ili tefsira) i seminari s najavljenim terminom također se računaju kao predavanje.
 Izvještaji o već održanim predavanjima, čestitke, humanitarne akcije, kursevi s upisom i slično nisu predavanje.
 Relativne datume ("u petak", "sutra") računaj od datuma objave. Ako godina nije napisana, uzmi prvu takvu godinu od datuma objave.
+Ako objava navodi samo ponavljanje ("svakog petka"), a ne najavljuje određen termin, ostavi date null i ne računaj sljedeći takav dan. "Ovog petka" je određen termin.
 Vremena su po Sarajevu (Europe/Sarajevo); polje "Početak (UTC)" preračunaj u lokalno vrijeme.
 Ako je predavač na listi poznatih daija, napiši ime tačno kao na listi.
 Ako je u naslovu redni broj dijela napisan slovima, napiši ga brojem, npr. "trinaesti dio" → "13. dio".
@@ -70,10 +71,10 @@ function cleanExtraction(raw) {
   };
 }
 
-// 'skipped' se pamti samo radi dedupa i ne prikazuje se adminu
+// 'skipped' se pamti samo radi dedupa i ne prikazuje se adminu.
+// Prolazi samo određen datum; `recurring` je tek napomena adminu.
 function classify(extracted, today = sarajevoDate(new Date())) {
-  if (!extracted.isLecture) return 'skipped';
-  if (extracted.date && extracted.date < today && !extracted.recurring) return 'skipped';
+  if (!extracted.isLecture || !extracted.date || extracted.date < today) return 'skipped';
   return 'pending';
 }
 

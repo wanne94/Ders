@@ -82,3 +82,45 @@ test('neuspjelo skidanje slike + skipped: ne pamti se, jer procjena bez plakata 
   expect(out.status).toBe('skipped');
   expect(await ScrapedLecture.countDocuments()).toBe(0);
 });
+
+describe('dedup po postId', () => {
+  const withId = { ...item, postId: '777' };
+  const moved = { ...withId, sourceUrl: 'https://www.facebook.com/a/posts/drugi-link' };
+
+  test('ista objava s promijenjenim linkom je duplikat, bez novog poziva Claude-u', async () => {
+    await run(mkDeps(), true, withId);
+    expect((await ScrapedLecture.findOne().lean()).postId).toBe('777');
+
+    const deps = mkDeps();
+    expect((await run(deps, true, moved)).status).toBe('duplicate');
+    expect(deps.extract).not.toHaveBeenCalled();
+    expect(await ScrapedLecture.countDocuments()).toBe(1);
+  });
+
+  test('stari zapis bez postId se i dalje prepoznaje po linku', async () => {
+    await run(mkDeps());
+    expect((await run(mkDeps(), true, withId)).status).toBe('duplicate');
+  });
+
+  test('objave bez postId se ne sudaraju ni međusobno ni s drugima', async () => {
+    await run(mkDeps());
+    expect((await run(mkDeps(), true, { ...item, sourceUrl: 'https://www.facebook.com/a/posts/2' })).status).toBe('pending');
+    expect((await run(mkDeps(), true, moved)).status).toBe('pending');
+    const docs = await ScrapedLecture.find().lean();
+    expect(docs).toHaveLength(3);
+    expect(docs.filter((d) => 'postId' in d)).toHaveLength(1);
+  });
+
+  test('baza odbija dva zapisa s istim postId', async () => {
+    const doc = (url) => ({ source: 'fb_post', sourceUrl: url, postId: '5', status: 'pending' });
+    await ScrapedLecture.create(doc('https://www.facebook.com/a/posts/a'));
+    await expect(ScrapedLecture.create(doc('https://www.facebook.com/a/posts/b'))).rejects.toMatchObject({ code: 11000 });
+  });
+});
+
+test('novi zapis može biti samo fb_post', () => {
+  const invalid = (source) => new ScrapedLecture({ source, sourceUrl: 'x', status: 'pending' }).validateSync()?.errors.source;
+  expect(invalid('fb_post')).toBeUndefined();
+  expect(invalid('ig_post')).toBeDefined();
+  expect(invalid('fb_event')).toBeDefined();
+});

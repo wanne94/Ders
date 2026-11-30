@@ -1,10 +1,10 @@
 // Izvještaj probnog testa prema ručnoj referenci. Pragovi su iz dizajna.
-const { normalizeSourceUrl } = require('../scraper/apifySource');
+const { normalizeSourceUrl } = require('../scraper/facebookUrl');
 
 // Ručno upisano vrijeme ima tačnost do minute
 const REFERENCE_TOLERANCE_SEC = 120;
 
-const normalize = (url) => (url ? normalizeSourceUrl(url, 'facebook')?.toLowerCase() || null : null);
+const normalize = (url) => (url ? normalizeSourceUrl(url)?.toLowerCase() || null : null);
 const ratio = (part, total) => (total ? part / total : 0);
 
 // Termini iz crona, po lokalnom vremenu; 14 dana po 2 termina
@@ -122,7 +122,7 @@ function parseReference(csv) {
     const [page, time, ...url] = row.split(',').map((v) => v.trim());
     const ms = Date.parse(time);
     if (!/(Z|[+-]\d{2}:?\d{2})$/.test(time || '') || Number.isNaN(ms)) throw new Error(`Referenca: vrijeme mora biti ISO 8601 sa zonom: "${row}"`);
-    if (!normalizeSourceUrl(page, 'facebook')) throw new Error(`Referenca: neispravna stranica: "${row}"`);
+    if (!normalizeSourceUrl(page)) throw new Error(`Referenca: neispravna stranica: "${row}"`);
     return { page, postedAt: ms / 1000, url: url.join(',') };
   });
 }

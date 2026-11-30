@@ -2,7 +2,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { runPage, runAll } = require('../services/fbPoc/runPage');
-const { BlockedError } = require('../services/fbPoc/collect');
+const { BlockedError } = require('../services/scraper/fbCollect');
 
 const PAGE = 'https://www.facebook.com/primjer';
 const feed = (...times) => ({
