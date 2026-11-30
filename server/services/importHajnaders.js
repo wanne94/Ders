@@ -70,14 +70,15 @@ function planKind(kind, theirs, ours, plan) {
     const skip = (reason) => plan.skipped.push({ kind, name, reason });
     if (!nameKey(name)) { skip('prazno ime'); continue; }
 
-    const key = aliasByKey.get(nameKey(name)) || nameKey(name);
+    const ownKey = nameKey(name);
+    const key = aliasByKey.get(ownKey) || ownKey;
     if (seen.has(key)) { skip('isto ime se kod njih ponavlja'); continue; }
     seen.add(key);
 
     const rejected = spec.rejectSource(t);
     if (rejected) { skip(rejected); continue; }
 
-    const hits = ours.filter((o) => nameKey(o.name) === key);
+    const hits = ours.filter((o) => [key, ownKey].includes(nameKey(o.name)));
     if (hits.length > 1) { skip('kod nas više zapisa s istim imenom'); continue; }
     const imageKey = clean(t[spec.imageField]) || null;
 

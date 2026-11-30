@@ -60,6 +60,12 @@ test('ručni spojevi: Pozitiva Cazin i Semir Vatić', () => {
   expect(p.update.map((u) => u.id)).toEqual(['1']);
 });
 
+test('alias ne smeta kad je kod nas isto pisanje kao kod njih', () => {
+  const p = plan({ daije: [dj({ ime: 'Semir Vatić', slikaKey: 'daije/s.webp' })] }, { daije: [{ _id: '2', name: 'Semir Vatić' }] });
+  expect(p.skipped).toHaveLength(0);
+  expect(p.update.map((u) => u.id)).toEqual(['2']);
+});
+
 test('slično ime daije se ne uvozi nego prijavljuje', () => {
   const p = plan({ daije: [dj({ ime: 'Mersed Suljkanvić' })] }, { daije: [{ _id: '1', name: 'Mersed Suljkanović' }] });
   expect(p.create).toHaveLength(0);
