@@ -196,7 +196,7 @@ const BenefitsSection = () => {
 
   return (
     <div className="w-[calc(100vw)] py-16 bg-gradient-to-br from-[#022C43] to-[#055A87] text-white mt-12 mb-2 mx-[calc(-50vw+50%)] relative">
-      <ContentContainer className="max-w-7xl mx-auto">
+      <ContentContainer maxWidth={1280}>
         <div className="text-center mb-12">
           <h2 className="text-4xl font-bold mb-4">
             Zašto se registrovati?

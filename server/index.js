@@ -1421,6 +1421,7 @@ app.post('/api/test-body', (req, res) => {
 // Mount route modules
 app.use('/api/users', usersRouter);
 app.use('/api/lectures', lecturesRouter);
+app.use('/api/scraped-lectures', require('./routes/scrapedLecturesRoutes'));
 app.use('/api/settings', require('./routes/settingsRoutes'));
 app.use('/api/suggestions', require('./routes/suggestionsRoutes'));
 app.use('/api/daije', require('./routes/daijeRoutes'));

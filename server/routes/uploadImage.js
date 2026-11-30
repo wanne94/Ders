@@ -4,53 +4,9 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const sharp = require('sharp');
-const crypto = require('crypto');
+const { validateImageMagicBytes, saveOptimizedImage } = require('../services/imageService');
 const { authMiddleware } = require('../utils/jwt');
 const { isModeratorOrHigher } = require('../middleware/auth');
-
-// Magic bytes signatures for common image formats
-const IMAGE_SIGNATURES = {
-  jpeg: [
-    [0xFF, 0xD8, 0xFF, 0xE0],
-    [0xFF, 0xD8, 0xFF, 0xE1],
-    [0xFF, 0xD8, 0xFF, 0xE2],
-    [0xFF, 0xD8, 0xFF, 0xE8],
-    [0xFF, 0xD8, 0xFF, 0xDB]
-  ],
-  png: [[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]],
-  gif: [[0x47, 0x49, 0x46, 0x38, 0x37, 0x61], [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]],
-  webp: [[0x52, 0x49, 0x46, 0x46]], // RIFF header (WebP starts with RIFF)
-  bmp: [[0x42, 0x4D]]
-};
-
-// Validate file magic bytes
-const validateImageMagicBytes = (buffer) => {
-  if (!buffer || buffer.length < 8) {
-    return { valid: false, format: null };
-  }
-
-  for (const [format, signatures] of Object.entries(IMAGE_SIGNATURES)) {
-    for (const signature of signatures) {
-      let match = true;
-      for (let i = 0; i < signature.length; i++) {
-        if (buffer[i] !== signature[i]) {
-          match = false;
-          break;
-        }
-      }
-      if (match) {
-        return { valid: true, format };
-      }
-    }
-  }
-
-  return { valid: false, format: null };
-};
-
-// Generate secure random filename
-const generateSecureFilename = () => {
-  return `img-${crypto.randomUUID()}.webp`;
-};
 
 // Helper function for cleaning up temp files with retry logic (Windows fix)
 const cleanupTempFile = async (filePath, maxRetries = 5, delay = 100) => {
@@ -178,16 +134,10 @@ router.post('/', authMiddleware, isModeratorOrHigher, upload.single('image'), as
   try {
     const originalSize = req.file.size;
 
-    // Generate secure random filename (WebP format)
-    const finalFileName = generateSecureFilename();
-    const finalFilePath = path.join(uploadsDir, finalFileName);
-
     console.log('🔄 Starting Sharp optimization...');
-    console.log('📁 Final file path:', finalFilePath);
 
     // Get metadata from buffer
-    const sharpInstance = sharp(req.file.buffer);
-    const metadata = await sharpInstance.metadata();
+    const metadata = await sharp(req.file.buffer).metadata();
     
     console.log('📊 Original image metadata:', {
       width: metadata.width,
@@ -196,23 +146,10 @@ router.post('/', authMiddleware, isModeratorOrHigher, upload.single('image'), as
       size: originalSize
     });
 
-    // Optimize with Sharp
-    await sharpInstance
-      .resize({
-        height: 1080, // Max height
-        width: undefined, // Auto width to maintain aspect ratio
-        withoutEnlargement: true // Don't enlarge small images
-      })
-      .webp({ 
-        quality: 85, // 85% quality
-        effort: 6 // Maximum compression effort
-      })
-      .toFile(finalFilePath);
-
-    // Get final image info
-    const finalStats = fs.statSync(finalFilePath);
-    const finalSize = finalStats.size;
-    const finalMetadata = await sharp(finalFilePath).metadata();
+    const saved = await saveOptimizedImage(req.file.buffer);
+    const finalFileName = saved.filename;
+    const finalSize = saved.size;
+    const finalMetadata = { width: saved.width, height: saved.height };
 
     // Calculate compression ratio
     const compressionRatio = ((originalSize - finalSize) / originalSize * 100).toFixed(2);
@@ -225,12 +162,12 @@ router.post('/', authMiddleware, isModeratorOrHigher, upload.single('image'), as
         width: finalMetadata.width,
         height: finalMetadata.height
       },
-      savedTo: finalFilePath
+      savedTo: saved.filePath
     });
 
     // Return path in format expected by frontend
     // This will be served by Express server in both environments
-    const returnPath = `/uploads/images/${finalFileName}`; // Unified path for both environments
+    const returnPath = saved.path; // Unified path for both environments
     console.log('🔗 Returning path:', returnPath);
 
     // Return optimized info

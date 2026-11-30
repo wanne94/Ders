@@ -15,16 +15,16 @@ export const sortLecturesByStatus = (lectures: any[]): any[] => {
       const now = new Date();
       const lectureDateTime = new Date(lecture.date);
       
-      // Set lecture time (default to 12:00 if not specified)
+      // Bez satnice: ostaje aktuelno do kraja dana
       if (lecture.time) {
         const [hours, minutes] = lecture.time.split(':').map(Number);
         if (!isNaN(hours) && !isNaN(minutes)) {
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
-          lectureDateTime.setHours(12, 0, 0, 0);
+          lectureDateTime.setHours(23, 59, 59, 999);
         }
       } else {
-        lectureDateTime.setHours(12, 0, 0, 0);
+        lectureDateTime.setHours(23, 59, 59, 999);
       }
       
       // Calculate lecture end time (assuming 1 hour duration)
@@ -90,8 +90,8 @@ export const sortLecturesByTimeProximity = (lectures: any[]): any[] => {
         const [hours, minutes] = lecture.time.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
-        // If no time specified, assume it's at noon
-        lectureDateTime.setHours(12, 0, 0, 0);
+        // Bez satnice: ostaje aktuelno do kraja dana
+        lectureDateTime.setHours(23, 59, 59, 999);
       }
       
       // Calculate difference in milliseconds (positive for future, negative for past)
@@ -236,7 +236,7 @@ export const sortOrganizationsByLectureProximity = (organizations: any[], lectur
           const [hours, minutes] = lecture.time.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
-          lectureDateTime.setHours(12, 0, 0, 0);
+          lectureDateTime.setHours(23, 59, 59, 999);
         }
         
         const timeDifference = lectureDateTime.getTime() - now.getTime();
@@ -340,7 +340,7 @@ export const sortDaijeByLectureProximity = (daije: any[], lectures: any[]): any[
           const [hours, minutes] = lecture.time.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
-          lectureDateTime.setHours(12, 0, 0, 0);
+          lectureDateTime.setHours(23, 59, 59, 999);
         }
         
         const timeDifference = lectureDateTime.getTime() - now.getTime();
@@ -440,7 +440,7 @@ export const sortAllDaijeWithActivePriority = (daije: any[], lectures: any[]): a
         const [hours, minutes] = lecture.time.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
-        lectureDateTime.setHours(12, 0, 0, 0);
+        lectureDateTime.setHours(23, 59, 59, 999);
       }
       
       return lectureDateTime.getTime() > now.getTime();

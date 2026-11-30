@@ -5,6 +5,8 @@ const Lecture = require('../models/Lecture');
 const Organization = require('../models/Organization');
 const { authMiddleware: authenticateToken } = require('../utils/jwt');
 const { isAdminOrSuperAdmin } = require('../middleware/auth');
+const { parseLectureDate, buildLecture } = require('../services/lectureService');
+const { getPrayerTime } = require('../services/prayerTimes');
 
 // GET /public - Vraca sve lectures (samo image + date)
 router.get('/public', async (req, res) => {
@@ -94,30 +96,12 @@ router.post('/', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
   try {
     const { title, image, date, daija, organization, organizationId, address, city, time } = req.body;
 
-    if (!date) {
-      return res.status(400).json({ success: false, message: 'Datum je obavezan.' });
+    const { date: lectureDate, error } = parseLectureDate(date);
+    if (error) {
+      return res.status(400).json({ success: false, message: error });
     }
 
-    // Validacija: datum ne smije biti u proslosti
-    const lectureDate = new Date(date);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    if (lectureDate < today) {
-      return res.status(400).json({ success: false, message: 'Datum predavanja ne moze biti u proslosti.' });
-    }
-
-    const newLecture = new Lecture({
-      title: title || '',
-      daija: mongoose.Types.ObjectId.isValid(daija) ? daija : undefined,
-      organization: organization || '',
-      organizationId: mongoose.Types.ObjectId.isValid(organizationId) ? organizationId : undefined,
-      address: address || '',
-      city: city || '',
-      time: time || '',
-      image: image || '',
-      date: lectureDate
-    });
+    const newLecture = buildLecture({ title, image, daija, organization, organizationId, address, city, time }, lectureDate);
 
     const savedLecture = await newLecture.save();
 
@@ -159,6 +143,12 @@ router.put('/:id', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
 
     if (!updatedLecture) {
       return res.status(404).json({ success: false, message: 'Predavanje nije pronadjeno' });
+    }
+
+    // Vrijeme namaza zavisi od grada i datuma
+    if (updatedLecture.prayer && (city !== undefined || date !== undefined)) {
+      updatedLecture.prayerTime = (await getPrayerTime(updatedLecture)) || '';
+      await updatedLecture.save();
     }
 
     res.json({

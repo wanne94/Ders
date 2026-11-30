@@ -223,8 +223,8 @@ export const sortLecturesByTimeProximity = (lectures) => {
         const [hours, minutes] = lecture.time.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
-        // If no time specified, assume it's at noon
-        lectureDateTime.setHours(12, 0, 0, 0);
+        // Bez satnice: ostaje aktuelno do kraja dana
+        lectureDateTime.setHours(23, 59, 59, 999);
       }
       
       // Calculate difference in milliseconds (positive for future, negative for past)
@@ -460,7 +460,7 @@ export const sortOrganizationsByLectureProximity = (organizations, lectures) => 
           const [hours, minutes] = lecture.time.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
-          lectureDateTime.setHours(12, 0, 0, 0);
+          lectureDateTime.setHours(23, 59, 59, 999);
         }
         
         const timeDifference = lectureDateTime - now;
@@ -570,7 +570,7 @@ export const sortDaijeByLectureProximity = (daije, lectures) => {
           const [hours, minutes] = lecture.time.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
-          lectureDateTime.setHours(12, 0, 0, 0);
+          lectureDateTime.setHours(23, 59, 59, 999);
         }
         
         const timeDifference = lectureDateTime - now;
@@ -669,7 +669,7 @@ export const sortAllDaijeWithActivePriority = (daije, lectures) => {
         const [hours, minutes] = lecture.time.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
-        lectureDateTime.setHours(12, 0, 0, 0);
+        lectureDateTime.setHours(23, 59, 59, 999);
       }
       
       return lectureDateTime.getTime() > now.getTime();
@@ -706,6 +706,30 @@ export const sortAllDaijeWithActivePriority = (daije, lectures) => {
   return [...shuffledWithActive, ...shuffledWithoutActive];
 };
 
+const calculateDayStatus = (lectureDate, now) => {
+  const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  // round zbog dana od 23 ili 25 sati pri pomjeranju sata
+  const days = Math.round((startOfDay(lectureDate) - startOfDay(now)) / 86400000);
+
+  if (days < 0) {
+    const timeSinceEnd = -days * 86400000;
+    const timeInfo = formatTimeSinceEnd(timeSinceEnd);
+    return { status: 'past', timeInfo, badgeText: timeInfo, badgeColor: 'gray', timeSinceEnd };
+  }
+  const timeInfo = days === 0 ? 'Danas' : days === 1 ? 'Sutra' : `za ${days} dana`;
+  return { status: 'upcoming', timeInfo, badgeText: timeInfo, badgeColor: 'green' };
+};
+
+/**
+ * Text for the lecture time: exact time, or the prayer-relative description
+ */
+export const formatLectureTime = (lecture) => {
+  if (!lecture) return '';
+  if (lecture.time) return lecture.time;
+  if (!lecture.timeNote) return '';
+  return lecture.prayerTime ? `${lecture.timeNote} (${lecture.prayerTime})` : lecture.timeNote;
+};
+
 /**
  * Calculates the precise status of a lecture based on current time
  * @param {Object} lecture - Lecture object with date, time, and optional duration
@@ -734,14 +758,14 @@ export const calculateLectureStatus = (lecture) => {
   const now = new Date();
   const lectureDate = new Date(lecture.date);
   
-  // Parse lecture time (default to 12:00 if not provided)
+  // Bez satnice se ne zna ni početak ni kraj: gleda se samo dan
+  if (!lecture.time) return calculateDayStatus(lectureDate, now);
+
   let hours = 12;
   let minutes = 0;
-  if (lecture.time) {
-    const timeParts = lecture.time.split(':');
-    hours = parseInt(timeParts[0]) || 12;
-    minutes = parseInt(timeParts[1]) || 0;
-  }
+  const timeParts = lecture.time.split(':');
+  hours = parseInt(timeParts[0]) || 12;
+  minutes = parseInt(timeParts[1]) || 0;
   
   // Set lecture start time
   const lectureStartTime = new Date(lectureDate);

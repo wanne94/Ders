@@ -1,6 +1,20 @@
 /**
  * Utility functions for calendar operations
  */
+import { formatLectureTime } from './dataHelpers';
+
+// Bez satnice se ne zna početak: cjelodnevni događaj. Kraj je ekskluzivan (sljedeći dan).
+const allDayRange = (date) => [0, 1].map((offset) => {
+  const day = new Date(date);
+  day.setUTCDate(day.getUTCDate() + offset);
+  return day.toISOString().slice(0, 10).replace(/-/g, '');
+});
+
+const eventDescription = ({ time, speaker, description, ...lecture }, separator) => [
+  !time && formatLectureTime(lecture),
+  speaker && `Predavač: ${speaker}`,
+  description
+].filter(Boolean).join(separator);
 
 /**
  * Generate ICS (iCalendar) file content for a lecture
@@ -36,9 +50,8 @@ export const generateICS = (lecture) => {
   const location = [address, city].filter(Boolean).join(', ');
   
   // Build description
-  const fullDescription = speaker 
-    ? `Predavač: ${speaker}\\n${description || ''}` 
-    : description || '';
+  const fullDescription = eventDescription(lecture, '\n');
+  const [startDay, endDay] = allDayRange(date);
   
   // Generate ICS content
   const icsContent = [
@@ -49,8 +62,8 @@ export const generateICS = (lecture) => {
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${lecture._id || lecture.id}@ders.ba`,
-    `DTSTART:${formatDate(eventDate)}`,
-    `DTEND:${formatDate(endDate)}`,
+    time ? `DTSTART:${formatDate(eventDate)}` : `DTSTART;VALUE=DATE:${startDay}`,
+    time ? `DTEND:${formatDate(endDate)}` : `DTEND;VALUE=DATE:${endDay}`,
     `SUMMARY:${title}`,
     location && `LOCATION:${location}`,
     `DESCRIPTION:${fullDescription.replace(/\n/g, '\\n')}`,
@@ -114,10 +127,8 @@ export const addToGoogleCalendar = (lecture) => {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: title,
-    dates: `${formatDateGoogle(eventDate)}/${formatDateGoogle(endDate)}`,
-    details: speaker 
-      ? `Predavač: ${speaker}\n${description || ''}` 
-      : description || '',
+    dates: time ? `${formatDateGoogle(eventDate)}/${formatDateGoogle(endDate)}` : allDayRange(date).join('/'),
+    details: eventDescription(lecture, '\n'),
     location: [address, city].filter(Boolean).join(', ')
   });
   

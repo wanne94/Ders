@@ -63,7 +63,7 @@ import CancelledOverlay from '@/components/CancelledOverlay';
 import SkeletonProfile from '@/components/SkeletonProfile';
 import SkeletonGrid from '@/components/SkeletonGrid';
 import { predavanjaService, daijeService, udruzenjaService } from '@/services';
-import { formatDateWithDay } from '@/utils/dataHelpers';
+import { formatDateWithDay, formatLectureTime } from '@/utils/dataHelpers';
 import { getImageUrl, getDefaultLectureImage, getDefaultDaijaImage, getDefaultOrganizationImage } from '@/utils/imageUtils';
 import { formatDaijaTitle, generateSlug, getDaijaTitleLabel } from '@/utils';
 import { safeApiCall, normalizeToArray } from '@/utils/dataHelpers';
@@ -586,7 +586,8 @@ const ProfilePage = () => {
       const formattedDate = formatDateWithDay(profile.date);
       
       let description = `📚 ${profile.title}`;
-      description += ` | 📅 ${formattedDate} u ${profile.time}`;
+      const lectureTime = formatLectureTime(profile);
+      description += ` | 📅 ${formattedDate}${profile.time ? ` u ${profile.time}` : lectureTime ? `, ${lectureTime}` : ''}`;
       description += ` | 📍 ${profile.address}, ${profile.city}`;
       
       if (profile.daijaName) {
@@ -872,7 +873,7 @@ const ProfilePage = () => {
                       {/* Information Grid */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-6">
                         {/* Date & Time Card */}
-                        {type === 'lecture' && (profile.date || profile.time) && (
+                        {type === 'lecture' && (profile.date || formatLectureTime(profile)) && (
                           <Card className="bg-white/10 backdrop-blur-md border-white/20">
                             <CardHeader className="pb-3">
                               <CardTitle className="text-white text-sm font-medium flex items-center gap-2">
@@ -904,10 +905,10 @@ const ProfilePage = () => {
                                       <span className="text-lg font-medium">{formatDateWithDay(profile.date)}</span>
                                     </div>
                                   )}
-                                  {profile.time && (
+                                  {formatLectureTime(profile) && (
                                     <div className="flex items-center gap-2">
                                       <Clock className="h-4 w-4 opacity-70" />
-                                      <span className="text-lg font-medium">{profile.time}</span>
+                                      <span className="text-lg font-medium">{formatLectureTime(profile)}</span>
                                     </div>
                                   )}
                                 </>

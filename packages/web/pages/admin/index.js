@@ -284,6 +284,12 @@ const AdminPanel = () => {
                       >
                         Pregledaj sva predavanja
                       </Button>
+                      <Button 
+                        variant="outlined" 
+                        onClick={() => handleNavigate('/admin/scraped')}
+                      >
+                        Uvezena sa FB/IG
+                      </Button>
                       {stats.lectures.pending > 0 && (
                         <Button 
                           variant="outlined" 

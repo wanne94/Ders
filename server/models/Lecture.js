@@ -8,6 +8,10 @@ const lectureSchema = new mongoose.Schema({
   address: { type: String, trim: true },
   city: { type: String, trim: true },
   time: { type: String, trim: true },
+  // Termin vezan za namaz kad nema satnice: opis, koji namaz i njegovo vrijeme za taj grad i datum
+  timeNote: { type: String, trim: true },
+  prayer: { type: String, trim: true },
+  prayerTime: { type: String, trim: true },
   image: { type: String, required: true },
   date: { type: Date, required: true }
 }, { timestamps: true });

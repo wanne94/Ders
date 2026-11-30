@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { Card, CardContent } from './ui/card';
 import { Badge } from './ui/badge';
 import { MapPin, Building2, Clock, Calendar, User, Briefcase, GraduationCap, CalendarCheck } from 'lucide-react';
-import { formatDateWithDay, generateLectureSlug, generateDaijaSlug, generateOrganizationSlug, calculateLectureStatus } from '../utils/dataHelpers';
+import { formatDateWithDay, generateLectureSlug, generateDaijaSlug, generateOrganizationSlug, calculateLectureStatus, formatLectureTime } from '../utils/dataHelpers';
 import CancelledOverlay from './CancelledOverlay';
 import { getImageUrl, getImageFallbackUrl, getDefaultLectureImage, getDefaultDaijaImage, getDefaultOrganizationImage } from '@/utils/imageUtils';
 import { formatDaijaTitle, generateSlug, getDaijaTitleLabel } from '../utils';
@@ -128,7 +128,7 @@ const UniversalCard = React.memo(({ data }) => {
               data.date && { icon: Calendar, text: formatDateWithDay(data.date) },
             data.isSeminar && data.seminarSessions ? 
               { icon: Clock, text: `${data.seminarSessions.length} sesija` } :
-              data.time && { icon: Clock, text: data.time },
+              formatLectureTime(data) && { icon: Clock, text: formatLectureTime(data) },
             data.address && { icon: MapPin, text: data.address },
             data.city && { icon: Building2, text: data.city }
           ].filter(Boolean),
@@ -487,6 +487,8 @@ export default React.memo(UniversalCard, (prevProps, nextProps) => {
     prevData.isCancelled === nextData.isCancelled &&
     prevData.image === nextData.image &&
     prevData.date === nextData.date &&
-    prevData.time === nextData.time
+    prevData.time === nextData.time &&
+    prevData.timeNote === nextData.timeNote &&
+    prevData.prayerTime === nextData.prayerTime
   );
 });

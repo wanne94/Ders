@@ -109,3 +109,48 @@ describe('organizationId pri POST i PUT', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('POST validacija datuma', () => {
+  const post = (body) => request(app).post('/api/lectures').set('Authorization', adminToken()).send({ image: '/x.webp', ...body });
+
+  test('bez datuma i u prošlosti → 400 s porukom', async () => {
+    expect((await post({})).body).toEqual({ success: false, message: 'Datum je obavezan.' });
+    const past = await post({ date: '2000-01-01' });
+    expect(past.status).toBe(400);
+    expect(past.body.message).toBe('Datum predavanja ne moze biti u proslosti.');
+  });
+});
+
+describe('PUT i vrijeme namaza', () => {
+  const noted = () => mkLecture({ city: 'Tuzla', timeNote: 'Poslije jacije', prayer: 'jacija', prayerTime: '17:40' });
+  const put = (id, body) => request(app).put(`/api/lectures/${id}`).set('Authorization', adminToken()).send(body);
+  let spy;
+  beforeEach(() => {
+    require('../services/prayerTimes').resetCache();
+    spy = jest.spyOn(global, 'fetch').mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => (String(url).endsWith('/lokacije') ? ['Zenica'] : { lokacija: 'Zenica', vakat: ['5:00', '6:30', '11:40', '14:00', '16:10', '19:15'] })
+    }));
+  });
+  afterEach(() => spy.mockRestore());
+
+  test('promjena grada ili datuma osvježava vrijeme namaza', async () => {
+    const { _id } = await noted();
+    const res = await put(_id, { city: 'Zenica', date: '2999-03-15' });
+    expect(res.status).toBe(200);
+    expect(res.body.lecture.prayerTime).toBe('19:15');
+  });
+
+  test('nepoznat novi grad briše staro vrijeme umjesto da ga zadrži', async () => {
+    const { _id } = await noted();
+    const res = await put(_id, { city: 'Beč' });
+    expect(res.body.lecture.prayerTime).toBe('');
+    expect(res.body.lecture.timeNote).toBe('Poslije jacije');
+  });
+
+  test('izmjena drugih polja ne zove vaktiju', async () => {
+    const { _id } = await noted();
+    await put(_id, { title: 'Novi naslov' });
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
