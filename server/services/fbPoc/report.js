@@ -1,6 +1,5 @@
 // Izvještaj probnog testa prema ručnoj referenci. Pragovi su iz dizajna.
 const { normalizeSourceUrl } = require('../scraper/apifySource');
-const { comparePosts } = require('./compare');
 
 // Ručno upisano vrijeme ima tačnost do minute
 const REFERENCE_TOLERANCE_SEC = 120;
@@ -47,16 +46,12 @@ function collectPosts(runs) {
     const key = result.page.toLowerCase();
     if (!pages.has(key)) pages.set(key, []);
     const known = pages.get(key);
-    // Browser prvo (ima link), pa objave Plugina koje mu ne odgovaraju
-    const inRun = [...result.browserPosts, ...comparePosts(result.pluginPosts, result.browserPosts).pluginOnly];
-    for (const post of inRun) {
-      const fromBrowser = result.browserPosts.includes(post);
+    for (const post of result.posts) {
       const url = normalize(post.url);
       const same = known.find((k) => (url && k.urls.has(url)) || k.postedAt === post.postedAt);
-      const entry = same || { postedAt: post.postedAt, urls: new Set(), browserWithLink: false };
+      const entry = same || { postedAt: post.postedAt, urls: new Set() };
       if (!same) known.push(entry);
       if (url) entry.urls.add(url);
-      if (fromBrowser && url) entry.browserWithLink = true;
     }
   }
   return pages;
@@ -85,7 +80,7 @@ function matchReference(pages, reference) {
 }
 
 const succeeded = (run, expected) => Boolean(run.finishedAt) && !run.blocked
-  && pageSet(run) === expected && run.pages.every((p) => p.ok && !p.noControl);
+  && pageSet(run) === expected && run.pages.every((p) => p.ok);
 
 function buildReport(allRuns, reference, { start } = {}) {
   const runs = scheduledRuns(allRuns, start);
@@ -94,30 +89,29 @@ function buildReport(allRuns, reference, { start } = {}) {
   const matches = matchReference(pages, reference);
 
   const coverage = ratio(matches.size, reference.length);
-  const browserWithLink = ratio([...matches.values()].filter((p) => p.browserWithLink).length, reference.length);
+  const withLink = ratio([...matches.values()].filter((p) => p.urls.size).length, reference.length);
   const executed = runs.length;
   const successRate = ratio(runs.filter((run) => succeeded(run, expected)).length, executed);
   // Blokada se broji i kad je nastala u ručnom pokretanju
   const blocked = allRuns.filter((run) => run.blocked).length;
-  const unwarned = runs.flatMap((run) => run.pages)
-    .filter((p) => p.comparison.pluginOnly.length && !p.warnings.some((w) => w.startsWith('samo-plugin'))).length;
+  const warnings = runs.flatMap((run) => run.pages).reduce((sum, p) => sum + p.warnings.length, 0);
   const changedLinks = [...pages].flatMap(([page, posts]) => posts
     .filter((p) => p.urls.size > 1)
     .map((p) => ({ page, postedAt: p.postedAt, urls: [...p.urls] })));
 
   return {
     coverage,
-    browserWithLink,
+    withLink,
     successRate,
     executed,
     missed: TEST_DAYS * SLOT_HOURS.length - executed,
     ignored: allRuns.length - executed,
     blocked,
-    unwarned,
+    warnings,
     changedLinks,
     missing: reference.filter((item) => !matches.has(item)),
-    passed: reference.length > 0 && coverage === 1 && browserWithLink >= 0.8 && successRate >= 0.9
-      && executed >= 20 && blocked === 0 && unwarned === 0
+    passed: reference.length > 0 && coverage === 1 && withLink >= 0.8 && successRate >= 0.9
+      && executed >= 20 && blocked === 0
   };
 }
 

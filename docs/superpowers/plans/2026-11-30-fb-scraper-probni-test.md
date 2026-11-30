@@ -10,6 +10,8 @@
 
 **Spec:** [dizajn](../specs/2026-11-30-fb-scraper-probni-test-design.md). Detalji JSON strukture: [RESEARCH.md](../../scraper/RESEARCH.md) (odjeljak 9), [istraga](../../scraper/ISTRAGA-nepotpuni-rezultati.md) (`feed_strict.py`).
 
+> **Izmjena 2026-11-30:** nakon probe izbačen je Page Plugin (vidi izmjenu u spec-u). Dijelovi zadataka 1–5 o Pluginu i poređenju više ne važe.
+
 ## Global Constraints
 
 - Bez FB računa, kolačića, proxyja, stealth dodataka, CAPTCHA solvera i izmjene `User-Agent`a.

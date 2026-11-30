@@ -16,17 +16,9 @@ function assertNotBlocked({ status, url }) {
   if (/\/(checkpoint|captcha)(\/|\?|$)/.test(new URL(url).pathname)) throw new BlockedError(`Checkpoint ili CAPTCHA: ${url}`);
 }
 
-async function fetchPlugin(pageUrl, fetchImpl = fetch) {
-  const url = `https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(pageUrl)}&tabs=timeline&width=500&height=800`;
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(30000) });
-  assertNotBlocked({ status: response.status, url: response.url || url });
-  if (!response.ok) throw new Error(`Plugin: HTTP ${response.status}`);
-  return response.text();
-}
-
 const isVisible = (locator) => locator.isVisible().catch(() => false);
 
-async function collectBrowser(browser, pageUrl, isDone, { captureTimeoutMs = CAPTURE_TIMEOUT_MS } = {}) {
+async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIMEOUT_MS } = {}) {
   const context = await browser.newContext({ locale: 'bs-BA', viewport: { width: 1280, height: 900 } });
   try {
     const page = await context.newPage();
@@ -75,7 +67,6 @@ async function collectBrowser(browser, pageUrl, isDone, { captureTimeoutMs = CAP
         await page.waitForTimeout(1500);
         await checkpoint();
       }
-      if (isDone(payloads)) { stoppedBecause = 'found'; break; }
       if (await isVisible(page.locator(LOGIN_WALL).first())) { stoppedBecause = 'wall'; break; }
       if (scrolls === MAX_SCROLLS) break;
       await page.mouse.wheel(0, 2500);
@@ -88,4 +79,4 @@ async function collectBrowser(browser, pageUrl, isDone, { captureTimeoutMs = CAP
   }
 }
 
-module.exports = { BlockedError, assertNotBlocked, fetchPlugin, collectBrowser };
+module.exports = { BlockedError, assertNotBlocked, collectBrowser };

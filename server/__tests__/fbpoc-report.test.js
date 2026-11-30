@@ -3,8 +3,7 @@ const { buildReport: build, parseReference } = require('../services/fbPoc/report
 const PAGE = 'https://www.facebook.com/primjer';
 const link = (id) => `${PAGE}/posts/${id}`;
 const post = (postedAt, id) => ({ postedAt, url: id ? link(id) : null, text: '' });
-const page = ({ plugin = [], browser = [], pluginOnly = [], warnings = [], ok = true, noControl = false, url = PAGE } = {}) =>
-  ({ page: url, ok, noControl, warnings, pluginPosts: plugin, browserPosts: browser, comparison: { pluginOnly } });
+const page = ({ posts = [], warnings = [], ok = true, url = PAGE } = {}) => ({ page: url, ok, warnings, posts });
 const others = () => [page({ url: `${PAGE}-b` }), page({ url: `${PAGE}-c` })];
 const run = (pages = [page()], extra = {}) => ({ finishedAt: 'b', blocked: false, pages: [...pages, ...others()], ...extra });
 const START = '2026-12-01';
@@ -19,13 +18,13 @@ const numbered = [1, 2, 3, 4, 5].map((n) => post(n * 1000, n));
 const references = [1, 2, 3, 4, 5].map((n) => ref(n * 1000, n));
 
 describe('pragovi', () => {
-  test('tačno na granicama prolazi: 100% pokriveno, 80% browser, 20 pokretanja', () => {
-    const first = run([page({ plugin: [post(5000)], browser: numbered.slice(0, 4), pluginOnly: [post(5000)], warnings: [`samo-plugin: 1 ${PAGE}`] })]);
+  test('tačno na granicama prolazi: 100% pokriveno, 20 pokretanja', () => {
+    const first = run([page({ posts: numbered })]);
     const report = buildReport(runs(20, first), references);
-    expect(report).toMatchObject({ coverage: 1, browserWithLink: 0.8, successRate: 1, executed: 20, blocked: 0, missing: [], passed: true });
+    expect(report).toMatchObject({ coverage: 1, withLink: 1, successRate: 1, executed: 20, blocked: 0, missing: [], passed: true });
   });
 
-  const full = () => run([page({ browser: numbered })]);
+  const full = () => run([page({ posts: numbered })]);
   test('19 pokretanja pada', () => {
     expect(buildReport(runs(19, full()), references).passed).toBe(false);
   });
@@ -36,13 +35,17 @@ describe('pragovi', () => {
     expect(report.passed).toBe(false);
   });
 
-  test('browser ispod 80% pada', () => {
-    const report = buildReport(runs(20, run([page({ plugin: numbered, browser: numbered.slice(0, 3) })])), references);
-    expect(report).toMatchObject({ coverage: 1, browserWithLink: 0.6, passed: false });
+  test('ispod 80% s linkom pada i kad je sve pokriveno', () => {
+    const posts = numbered.map((p, i) => (i < 3 ? p : { ...p, url: null }));
+    expect(buildReport(runs(20, run([page({ posts })])), references)).toMatchObject({ coverage: 1, withLink: 0.6, passed: false });
+  });
+
+  test('broji upozorenja', () => {
+    expect(buildReport(runs(20, run([page({ posts: numbered, warnings: ['a', 'b'] })])), references).warnings).toBe(2);
   });
 
   test('uspješnost: 18 od 20 prolazi, 17 pada; run bez finishedAt nije uspješan', () => {
-    const broken = [run([page({ ok: false })]), run([page()], { finishedAt: undefined }), run([page({ noControl: true })])];
+    const broken = [run([page({ ok: false })]), run([page()], { finishedAt: undefined }), run([page({ ok: false })])];
     expect(buildReport([...runs(18, full()), ...broken.slice(0, 2)], references)).toMatchObject({ successRate: 0.9, passed: true });
     expect(buildReport([...runs(17, full()), ...broken], references)).toMatchObject({ successRate: 0.85, passed: false });
   });
@@ -56,14 +59,10 @@ describe('pragovi', () => {
     expect(buildReport(runs(20, full()), []).passed).toBe(false);
   });
 
-  test('samo-plugin bez upozorenja pada', () => {
-    const silent = run([page({ browser: numbered, pluginOnly: [post(7000)] })]);
-    expect(buildReport(runs(20, silent), references)).toMatchObject({ unwarned: 1, passed: false });
-  });
 });
 
 describe('uparivanje s referencom', () => {
-  const one = (found, reference) => buildReport([run([page({ browser: found })])], reference);
+  const one = (found, reference) => buildReport([run([page({ posts: found })])], reference);
 
   test('po linku i kad se vrijeme razlikuje', () => {
     expect(one([post(1000, 1)], [{ page: PAGE, postedAt: 900000, url: `${link(1)}/?ref=x` }]).coverage).toBe(1);
@@ -87,19 +86,19 @@ describe('uparivanje s referencom', () => {
     expect(report.missing).toEqual([ref(1000)]);
   });
 
-  test('ista objava iz oba izvora i više pokretanja je jedna objava', () => {
-    const both = run([page({ plugin: [post(1000)], browser: [post(1030, 1)] })]);
-    expect(buildReport([both, both], [ref(1000), ref(1030)]).coverage).toBe(0.5);
+  test('ista objava kroz više pokretanja je jedna objava', () => {
+    const same = run([page({ posts: [post(1000, 1)] })]);
+    expect(buildReport([same, same], [ref(1000), ref(1030)]).coverage).toBe(0.5);
   });
 
   test('prijavljuje promijenjen link za isto vrijeme', () => {
-    const report = buildReport([run([page({ browser: [post(1000, 'a')] })]), run([page({ browser: [post(1000, 'b')] })])], []);
+    const report = buildReport([run([page({ posts: [post(1000, 'a')] })]), run([page({ posts: [post(1000, 'b')] })])], []);
     expect(report.changedLinks).toEqual([{ page: PAGE, postedAt: 1000, urls: [link('a'), link('b')] }]);
   });
 });
 
 describe('termini', () => {
-  const full = () => run([page({ browser: numbered })]);
+  const full = () => run([page({ posts: numbered })]);
   const scheduled = (n) => timed(Array.from({ length: n }, full));
   const manual = (startedAt, extra) => ({ ...full(), startedAt, ...extra });
 
@@ -115,13 +114,13 @@ describe('termini', () => {
   });
 
   test('pokretanja prije i poslije 14 dana se ne računaju, ni za pokrivenost', () => {
-    const outside = [new Date(2026, 10, 30, 8), new Date(2026, 11, 15, 8)].map((d) => ({ ...run([page({ browser: [post(99000, 99)] })]), startedAt: d.toISOString() }));
+    const outside = [new Date(2026, 10, 30, 8), new Date(2026, 11, 15, 8)].map((d) => ({ ...run([page({ posts: [post(99000, 99)] })]), startedAt: d.toISOString() }));
     const report = buildReport([...scheduled(20), ...outside], [...references, ref(99000, 99)]);
     expect(report).toMatchObject({ executed: 20, coverage: 5 / 6 });
   });
 
   test('ručni run ne pokriva referencu', () => {
-    const extra = { ...run([page({ browser: [post(99000, 99)] })]), startedAt: new Date(2026, 11, 3, 12).toISOString() };
+    const extra = { ...run([page({ posts: [post(99000, 99)] })]), startedAt: new Date(2026, 11, 3, 12).toISOString() };
     expect(buildReport([...scheduled(20), extra], [ref(99000, 99)]).coverage).toBe(0);
   });
 
@@ -148,7 +147,7 @@ describe('termini', () => {
 });
 
 test('velika i mala slova u linku stranice u referenci nisu bitna', () => {
-  const report = buildReport([run([page({ browser: [post(1000)] })])], [ref(1000, null, 'https://www.facebook.com/PRIMJER')]);
+  const report = buildReport([run([page({ posts: [post(1000)] })])], [ref(1000, null, 'https://www.facebook.com/PRIMJER')]);
   expect(report.coverage).toBe(1);
 });
 

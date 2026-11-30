@@ -1,54 +1,34 @@
-// Jedno pokretanje probnog testa: oba izvora po stranici, poređenje i zapis rezultata.
+// Jedno pokretanje probnog testa: Playwright po stranici i zapis rezultata.
 const fs = require('fs');
 const path = require('path');
-const { parsePlugin } = require('./parsePlugin');
 const { parseFeed } = require('./parseFeed');
-const { comparePosts } = require('./compare');
 const { BlockedError } = require('./collect');
 const { normalizeSourceUrl } = require('../scraper/apifySource');
 
-const PLUGIN_SIZE = 5;
-
-async function runPage(pageUrl, seenPluginTimes, deps) {
+async function runPage(pageUrl, seenPostTimes, deps) {
   const errors = [];
   const warnings = [];
-  const fail = (label, error) => {
-    if (error instanceof BlockedError) throw error;
-    errors.push(`${label}: ${error.message}`);
-  };
-
-  let pluginPosts = [];
-  try {
-    pluginPosts = parsePlugin(await deps.plugin());
-  } catch (error) {
-    fail('Plugin', error);
-  }
-  const noControl = !pluginPosts.length;
-
-  let browserPosts = [];
+  let posts = [];
   let stoppedBecause = null;
   try {
-    const isDone = (payloads) => !noControl && !comparePosts(pluginPosts, parseFeed(payloads).posts).pluginOnly.length;
-    const collected = await deps.browser(isDone);
+    const collected = await deps.browser();
     stoppedBecause = collected.stoppedBecause;
-    const { posts, unparsed } = parseFeed(collected.payloads);
-    browserPosts = posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url, 'facebook') }));
+    const parsed = parseFeed(collected.payloads);
+    posts = parsed.posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url, 'facebook') }));
     if (!posts.length) errors.push('Browser: 0 objava');
-    if (unparsed) warnings.push(`Neparsiranih dijelova: ${unparsed}`);
+    if (parsed.unparsed) warnings.push(`Neparsiranih dijelova: ${parsed.unparsed}`);
     if (collected.captureErrors) warnings.push(`Nesnimljenih odgovora: ${collected.captureErrors}`);
   } catch (error) {
-    fail('Browser', error);
+    if (error instanceof BlockedError) throw error;
+    errors.push(`Browser: ${error.message}`);
   }
 
-  const comparison = comparePosts(pluginPosts, browserPosts);
-  if (comparison.pluginOnly.length) {
-    warnings.push(`samo-plugin: ${comparison.pluginOnly.length} objava browser nije dobio, provjeri ${pageUrl}`);
-  }
-  if (seenPluginTimes?.length && pluginPosts.length >= PLUGIN_SIZE && pluginPosts.every((p) => !seenPluginTimes.includes(p.postedAt))) {
-    warnings.push(`Sve objave iz Plugina su nove, nešto je možda ispalo: ${pageUrl}`);
+  // Bez nezavisne kontrole ovo je jedini znak rupe; pojedinačne preskočene objave ne otkriva
+  if (seenPostTimes?.length && posts.length && posts.every((p) => !seenPostTimes.includes(p.postedAt))) {
+    warnings.push(`Nema nijedne objave iz prošlog pokretanja, nešto je možda ispalo: ${pageUrl}`);
   }
 
-  return { page: pageUrl, ok: !errors.length, noControl, errors, warnings, stoppedBecause, comparison, browserPosts, pluginPosts };
+  return { page: pageUrl, ok: !errors.length, errors, warnings, stoppedBecause, posts };
 }
 
 const writeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2));
@@ -81,7 +61,7 @@ async function runAll({ pages, outDir, depsFor }) {
       if (stateWarning) result.warnings.push(stateWarning);
       run.pages.push(result);
       writeJson(runFile, run);
-      if (!result.noControl) state[page] = result.pluginPosts.map((p) => p.postedAt);
+      if (result.posts.length) state[page] = result.posts.map((p) => p.postedAt);
       writeJson(stateFile, state);
     } catch (error) {
       if (!(error instanceof BlockedError)) throw error;

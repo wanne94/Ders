@@ -20,13 +20,13 @@ try {
   const percent = (value) => `${Math.round(value * 1000) / 10}%`;
 
   console.log([
-    `Pokriveno barem jednim izvorom: ${percent(report.coverage)} (prag 100%)`,
-    `Playwright s linkom: ${percent(report.browserWithLink)} (prag 80%)`,
+    `Objave iz reference koje je Playwright dobio: ${percent(report.coverage)} (prag 100%)`,
+    `Dobijene s linkom: ${percent(report.withLink)} (prag 80%)`,
     `Uspješna pokretanja: ${percent(report.successRate)} (prag 90%)`,
     `Izvršeni termini: ${report.executed} od 28 (prag 20), propušteno ili još nije došlo: ${report.missed}`,
     `Runovi van termina i ponavljanja (ne računaju se): ${report.ignored}`,
     `Blokade: ${report.blocked} (prag 0)`,
-    `samo-plugin bez upozorenja: ${report.unwarned} (prag 0)`,
+    `Upozorenja u terminima: ${report.warnings} (pogledati summary.log)`,
     ...report.missing.map((m) => `  NEDOSTAJE: ${m.page} ${new Date(m.postedAt * 1000).toISOString()} ${m.url}`),
     ...report.changedLinks.map((c) => `  Promijenjen link: ${c.page} ${new Date(c.postedAt * 1000).toISOString()} ${c.urls.join(' → ')}`),
     report.passed ? 'REZULTAT: PROLAZ' : 'REZULTAT: PAD'

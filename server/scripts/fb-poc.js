@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('@playwright/test');
 const { runAll } = require('../services/fbPoc/runPage');
-const { fetchPlugin, collectBrowser } = require('../services/fbPoc/collect');
+const { collectBrowser } = require('../services/fbPoc/collect');
 const { normalizeSourceUrl } = require('../services/scraper/apifySource');
 
 function parseArgs(argv) {
@@ -53,10 +53,9 @@ async function main() {
       pages,
       outDir,
       depsFor: (page) => ({
-        plugin: () => fetchPlugin(page),
-        browser: async (isDone) => {
+        browser: async () => {
           browser = browser || await chromium.launch({ headless: true });
-          return collectBrowser(browser, page, isDone);
+          return collectBrowser(browser, page);
         }
       })
     });
@@ -66,8 +65,7 @@ async function main() {
 
     const lines = run.pages.map((r) => [
       run.startedAt, r.ok ? 'OK' : 'GREŠKA', r.page,
-      `plugin ${r.pluginPosts.length}`, `browser ${r.browserPosts.length}`,
-      `samo-plugin ${r.comparison.pluginOnly.length}`, r.stoppedBecause || '-',
+      `objava ${r.posts.length}`, r.stoppedBecause || '-',
       [...r.errors, ...r.warnings].join('; ')
     ].join(' | '));
     if (run.blocked) lines.push(`${run.startedAt} | BLOKADA | ${run.blockedReason}`);

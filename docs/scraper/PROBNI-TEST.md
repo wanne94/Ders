@@ -1,5 +1,7 @@
 # Probni test FB scrapera: upute
 
+Izvor je samo Playwright. **Nema automatske kontrole preskočenih objava**, pa je ručna referenca jedina provjera potpunosti: popisati *sve* nove objave na sve 3 stranice.
+
 Dizajn: [spec](../superpowers/specs/2026-11-30-fb-scraper-probni-test-design.md). Testirati samo stranice za koje postoji dozvola.
 
 ## Jedno pokretanje

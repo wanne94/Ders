@@ -1,30 +1,6 @@
-const { parsePlugin } = require('../services/fbPoc/parsePlugin');
 const { parseFeed } = require('../services/fbPoc/parseFeed');
 
 // Svi uzorci su izmišljeni
-const pluginHtml = (posts) => `<html><script>x({"a":1,"timelinePosts":${JSON.stringify(posts)},"b":[2]});</script></html>`;
-
-describe('parsePlugin', () => {
-  test('čita vrijeme, a message null daje prazan tekst', () => {
-    const [post] = parsePlugin(pluginHtml([{ createdTime: '1000', message: null, photoURL: 'https://img.test/a.jpg' }]));
-    expect(post).toEqual({ postedAt: 1000, text: '', url: null, postId: null, imageUrl: 'https://img.test/a.jpg' });
-  });
-
-  test.each([
-    ['nema timelinePosts', '<html></html>'],
-    ['prazan niz', pluginHtml([])],
-    ['stavka bez vremena', pluginHtml([{ message: 'x' }])],
-    ['odsječen niz', '"timelinePosts":[{"createdTime":"1"']
-  ])('baca grešku: %s', (_, html) => {
-    expect(() => parsePlugin(html)).toThrow();
-  });
-
-  test('zagrade i navodnici u tekstu ne lome parsiranje', () => {
-    const message = 'kraj ] i [ "citat" \\ }';
-    expect(parsePlugin(pluginHtml([{ createdTime: 5, message }]))[0].text).toBe(message);
-  });
-});
-
 const node = (id, time, text, extra = {}) => ({
   __typename: 'Story',
   post_id: id,

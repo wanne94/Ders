@@ -3,6 +3,15 @@
 **Datum:** 2026-11-30 · **Status:** odobren 2026-11-30
 **Podloga:** [RESEARCH.md](../../scraper/RESEARCH.md), [ISTRAGA-nepotpuni-rezultati.md](../../scraper/ISTRAGA-nepotpuni-rezultati.md)
 
+## Izmjena 2026-11-30: samo Playwright (pristup A)
+
+Korisnik je nakon ručne probe odlučio da se sve uzima Playwrightom jer je Page Plugin nestabilan (za Sebilj vraća `has_posts: false`). **Ova izmjena važi ispred svega ispod što spominje Plugin.**
+
+- Jedini izvor je Playwright; do 4 skrola ili login zid.
+- Pragovi: 100% objava iz ručne reference, od toga barem 80% referenci s linkom; ostali pragovi isti.
+- Upozorenje: pokretanje bez ijedne objave iz prethodnog. **Pojedinačne preskočene objave automatski se ne otkrivaju**; to može samo ručna referenca. U probi je upravo Plugin otkrio da je Playwright na `usfokus` preskočio 3 od 5 najnovijih.
+- Stranice: `usfokus`, `sebiljvisoko`, `udruzenje.kutubhana`.
+
 Stavke označene s *(prijedlog)* nisu dogovorene i mogu se promijeniti.
 
 ## Namjera
