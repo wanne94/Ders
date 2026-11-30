@@ -65,7 +65,7 @@ import SkeletonGrid from '@/components/SkeletonGrid';
 import { predavanjaService, daijeService, udruzenjaService } from '@/services';
 import { formatDateWithDay, formatLectureTime } from '@/utils/dataHelpers';
 import { getImageUrl, getDefaultLectureImage, getDefaultDaijaImage, getDefaultOrganizationImage } from '@/utils/imageUtils';
-import { formatDaijaTitle, generateSlug, getDaijaTitleLabel } from '@/utils';
+import { formatDaijaTitle, generateSlug, generateLectureUrl, getSavedLectureUrl, getDaijaTitleLabel } from '@/utils';
 import { safeApiCall, normalizeToArray } from '@/utils/dataHelpers';
 import { downloadICS, addToGoogleCalendar } from '@/utils/calendarUtils';
 import { sortLecturesByStatus } from '@/helpers/sortingHelpers';
@@ -622,10 +622,9 @@ const ProfilePage = () => {
       return `https://ders.ba/daija/${slug}`;
     }
     
-    // For lecture profiles, use short URL
-    if (type === 'lecture' && profile?.title) {
-      const slug = generateSlug(profile.title);
-      return `https://ders.ba/predavanje/${slug}`;
+    // For lecture profiles, use URL with ID (titles are not unique)
+    if (type === 'lecture' && profile?._id) {
+      return `https://ders.ba${generateLectureUrl(profile)}`;
     }
     
     return `https://ders.ba/profile/${type}/${id}`;
@@ -1504,24 +1503,15 @@ const ProfilePage = () => {
           <LectureFormNew 
             open={showEditModal}
             onClose={() => setShowEditModal(false)}
-            onSuccess={async (updatedLecture) => {
-              console.log('Lecture updated successfully:', updatedLecture);
+            onSuccess={(response) => {
               setShowEditModal(false);
-              
-              // Update the profile with the new data
-              if (updatedLecture) {
-                setProfile(updatedLecture);
-                
-                // If title changed, redirect to new URL
-                if (updatedLecture.title !== profile.title) {
-                  const newSlug = generateSlug(updatedLecture.title);
-                  router.push(`/predavanje/${newSlug}`);
-                } else {
-                  // Otherwise just refresh
-                  setTimeout(() => {
-                    window.location.reload();
-                  }, 500);
-                }
+
+              // Puno učitavanje: odgovor nema popunjenu daiju, a naslov (i URL) se možda promijenio
+              const url = getSavedLectureUrl(response);
+              if (url) {
+                window.location.assign(url);
+              } else {
+                window.location.reload();
               }
             }}
             lecture={profile}

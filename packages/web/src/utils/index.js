@@ -194,6 +194,17 @@ export const generateDaijaUrl = (daija) => {
   return `/profile/daija/${daija._id}${slug ? `/${slug}` : ''}`;
 };
 
+// URL predavanja: predavanje određuje ID, slug je samo za čitljivost
+export const generateLectureUrl = (lecture) => {
+  if (!lecture?._id) return '';
+
+  const slug = generateSlug(lecture.title);
+  return `/profile/lecture/${lecture._id}${slug ? `/${slug}` : ''}`;
+};
+
+// PUT /lectures/:id vraća { success, message, lecture }
+export const getSavedLectureUrl = (response) => generateLectureUrl(response?.lecture);
+
 // Device detection utilities
 export const deviceUtils = {
   isAndroid: () => {

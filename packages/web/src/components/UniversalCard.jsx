@@ -7,7 +7,7 @@ import { MapPin, Building2, Clock, Calendar, User, Briefcase, GraduationCap, Cal
 import { formatDateWithDay, generateLectureSlug, generateDaijaSlug, generateOrganizationSlug, calculateLectureStatus, formatLectureTime } from '../utils/dataHelpers';
 import CancelledOverlay from './CancelledOverlay';
 import { getImageUrl, getImageFallbackUrl, getDefaultLectureImage, getDefaultDaijaImage, getDefaultOrganizationImage } from '@/utils/imageUtils';
-import { formatDaijaTitle, generateSlug, getDaijaTitleLabel } from '../utils';
+import { formatDaijaTitle, generateSlug, generateLectureUrl, getDaijaTitleLabel } from '../utils';
 import { logLectureView, logDaijaProfileView, logOrganizationView } from '@/services/analytics';
 
 const UniversalCard = React.memo(({ data }) => {
@@ -133,21 +133,9 @@ const UniversalCard = React.memo(({ data }) => {
             data.city && { icon: Building2, text: data.city }
           ].filter(Boolean),
           onClick: () => {
-            console.log('🔍 Lecture card clicked!', data.title);
-            console.log('Data:', data);
-            console.log('Router available:', !!router);
-            
             try {
-              const slug = generateSlug(data.title);
-              console.log('Generated slug:', slug);
-              console.log('Will navigate to:', `/predavanje/${slug}`);
-              
               logLectureView(data._id, data.title, data.organization?._id, data.daija?._id);
-              console.log('Analytics logged');
-              
-              router.push(`/predavanje/${slug}`);
-              console.log('Router.push called successfully');
-              
+              router.push(generateLectureUrl(data));
             } catch (error) {
               console.error('❌ Error in lecture onClick:', error);
             }
