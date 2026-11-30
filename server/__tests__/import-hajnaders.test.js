@@ -1,4 +1,11 @@
-const { nameKey, buildPlan } = require('../services/importHajnaders');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const mongoose = require('mongoose');
+const db = require('../test-utils/testDb');
+const Daija = require('../models/Daija');
+const Organization = require('../models/Organization');
+const { nameKey, buildPlan, applyPlan } = require('../services/importHajnaders');
 
 const org = (o) => ({ tip: 'udruzenje', naziv: 'X', grad: 'Tuzla', adresa: null, opis: null,
   logoKey: null, facebook: null, instagram: null, telegram: null, ...o });
@@ -71,4 +78,80 @@ test('nepoznat tip organizatora i prazno ime se preskaču', () => {
   const p = plan({ organizations: [org({ naziv: 'M', tip: 'drugo' }), org({ naziv: '   ' })] });
   expect(p.create).toHaveLength(0);
   expect(p.skipped).toHaveLength(2);
+});
+
+describe('applyPlan', () => {
+  beforeAll(db.connect);
+  afterEach(db.clear);
+  afterAll(db.close);
+
+  const IMG = '/uploads/images/t.webp';
+  const image = (filePath = '/nema/t.webp') => jest.fn().mockResolvedValue({ path: IMG, filePath });
+  const createOrg = (name = 'Novo', imageKey = 'organizatori/n.webp') =>
+    ({ kind: 'organization', name, imageKey, data: { type: 'Udruženje', name, status: 'approved' } });
+  const updateOrg = (id, data, imageKey = null) => ({ kind: 'organization', id: String(id), name: 'Amber', data, imageKey });
+  const run = (parts, fetchImage = image()) => applyPlan({ create: [], update: [], skipped: [], ...parts }, { fetchImage });
+
+  test('kreira zapis sa slikom', async () => {
+    const result = await run({ create: [createOrg()] });
+    expect((await Organization.findOne()).image).toBe(IMG);
+    expect(result.created).toHaveLength(1);
+  });
+
+  test('drugo pokretanje ne pravi duplikat', async () => {
+    const fetchImage = image();
+    await run({ create: [createOrg()] }, fetchImage);
+    const second = await run({ create: [createOrg()] }, fetchImage);
+    expect(await Organization.countDocuments()).toBe(1);
+    expect(fetchImage).toHaveBeenCalledTimes(1);
+    expect(second.created).toHaveLength(0);
+  });
+
+  test('postojeći pending zapis se ne dira', async () => {
+    await Organization.create({ name: 'novo ', status: 'pending' });
+    await run({ create: [createOrg()] });
+    expect(await Organization.countDocuments()).toBe(1);
+    expect((await Organization.findOne()).status).toBe('pending');
+  });
+
+  test('ne prepisuje polje popunjeno nakon dry-runa', async () => {
+    const { _id } = await Organization.create({ name: 'Amber', facebook: 'https://facebook.com/nas' });
+    const result = await run({ update: [updateOrg(_id, { facebook: 'https://facebook.com/njihov', telegram: 'https://t.me/x' })] });
+    const saved = await Organization.findById(_id);
+    expect(saved.facebook).toBe('https://facebook.com/nas');
+    expect(saved.telegram).toBe('https://t.me/x');
+    expect(result.updated[0].fields).toEqual({ telegram: 'https://t.me/x' });
+  });
+
+  test('popunjena slika se ne skida ponovo', async () => {
+    const { _id } = await Organization.create({ name: 'Amber', image: '/uploads/images/stara.webp' });
+    const fetchImage = image();
+    const result = await run({ update: [updateOrg(_id, {}, 'organizatori/a.webp')] }, fetchImage);
+    expect(fetchImage).not.toHaveBeenCalled();
+    expect(result.updated).toHaveLength(0);
+  });
+
+  test('greška slike ne ruši uvoz', async () => {
+    const fetchImage = image().mockRejectedValueOnce(new Error('Preuzeti sadržaj nije slika'));
+    const result = await run({ create: [createOrg('Prvo'), createOrg('Drugo')] }, fetchImage);
+    expect(await Organization.countDocuments()).toBe(2);
+    expect((await Organization.findOne({ name: 'Prvo' })).image).toBe('');
+    expect(result.errors).toHaveLength(1);
+  });
+
+  test('neuspio upis briše skinutu sliku', async () => {
+    const filePath = path.join(os.tmpdir(), `ders-import-${process.pid}.webp`);
+    fs.writeFileSync(filePath, 'x');
+    const result = await run({ create: [{ kind: 'daija', name: 'Neko Neki', imageKey: 'daije/n.webp',
+      data: { name: 'Neko Neki', title: 'x', status: 'approved' } }] }, image(filePath));
+    expect(fs.existsSync(filePath)).toBe(false);
+    expect(result.errors).toHaveLength(1);
+    expect(await Daija.countDocuments()).toBe(0);
+  });
+
+  test('obrisan zapis se ne vraća', async () => {
+    const result = await run({ update: [updateOrg(new mongoose.Types.ObjectId(), { telegram: 'https://t.me/x' })] });
+    expect(await Organization.countDocuments()).toBe(0);
+    expect(result.errors).toHaveLength(1);
+  });
 });

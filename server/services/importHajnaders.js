@@ -1,5 +1,10 @@
 // Uvoz daija i udruženja sa hajnaders.ba. Pravilo: popunjavaju se samo prazna polja.
+const fs = require('fs');
 const { matchDaija } = require('./scraper/matchDaija');
+const Daija = require('../models/Daija');
+const Organization = require('../models/Organization');
+
+const MODELS = { daija: Daija, organization: Organization };
 
 // Njihovo ime -> naše ime za isti zapis (provjereno ručno)
 const ALIASES = {
@@ -102,4 +107,58 @@ function buildPlan(theirs, ours) {
   return plan;
 }
 
-module.exports = { nameKey, isEmpty, buildPlan };
+// Stanje se čita neposredno prije upisa: plan je mogao zastarjeti od dry-runa
+async function applyItem(item, isNew, fetchImage, result) {
+  const Model = MODELS[item.kind];
+  const report = (message) => result.errors.push({ kind: item.kind, name: item.name, message });
+  let current = null;
+  if (isNew) {
+    const existing = await Model.find({}, 'name').lean();
+    if (existing.some((o) => nameKey(o.name) === nameKey(item.name))) return;
+  } else {
+    current = await Model.findById(item.id).lean();
+    if (!current) return report('zapis više ne postoji u bazi');
+  }
+
+  const fields = isNew ? { ...item.data }
+    : Object.fromEntries(Object.entries(item.data).filter(([f]) => isEmpty(current[f])));
+  let image = null;
+  if (item.imageKey && (isNew || isEmpty(current.image))) {
+    try {
+      image = await fetchImage(item.imageKey);
+    } catch (error) {
+      report(`slika: ${error.message}`);
+    }
+  }
+  if (image) fields.image = image.path;
+  if (!isNew && !Object.keys(fields).length) return;
+
+  try {
+    if (isNew) {
+      const doc = await Model.create({ image: '', ...fields });
+      result.created.push({ kind: item.kind, id: String(doc._id), name: item.name, image: doc.image });
+    } else {
+      await Model.updateOne({ _id: item.id }, { $set: { ...fields, updatedAt: new Date() } }, { runValidators: true });
+      result.updated.push({ kind: item.kind, id: item.id, name: item.name, fields });
+    }
+  } catch (error) {
+    // Briše se samo fajl koji je ova stavka upravo napravila
+    if (image) fs.rmSync(image.filePath, { force: true });
+    throw error;
+  }
+}
+
+async function applyPlan(plan, { fetchImage }) {
+  const result = { created: [], updated: [], errors: [] };
+  const items = [...plan.create.map((i) => [i, true]), ...plan.update.map((i) => [i, false])];
+  for (const [item, isNew] of items) {
+    try {
+      await applyItem(item, isNew, fetchImage, result);
+    } catch (error) {
+      result.errors.push({ kind: item.kind, name: item.name, message: error.message });
+    }
+  }
+  return result;
+}
+
+module.exports = { nameKey, isEmpty, buildPlan, applyPlan };
