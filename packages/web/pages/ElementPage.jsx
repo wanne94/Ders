@@ -10,10 +10,6 @@ import {
   TextField,
   InputAdornment,
   Button,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Checkbox,
   Paper,
   IconButton,
@@ -55,7 +51,6 @@ const ElementPage = ({ type }) => {
     searchTerm: '',
     page: 1,
     isFormOpen: false,
-    statusFilter: 'all', // 'all', 'active', 'cancelled'
     selectedItems: [],
     isAllSelected: false,
     isAdmin: false
@@ -65,7 +60,7 @@ const ElementPage = ({ type }) => {
   const debouncedSearchTerm = useDebounce(state.searchTerm, 300);
   
   // Destructure for easier access
-  const { items, isLoading, error, searchTerm, page, isFormOpen, statusFilter, selectedItems, isAllSelected, isAdmin } = state;
+  const { items, isLoading, error, searchTerm, page, isFormOpen, selectedItems, isAllSelected, isAdmin } = state;
 
   // Memoized configuration based on type
   const config = useMemo(() => {
@@ -269,22 +264,13 @@ const ElementPage = ({ type }) => {
       });
     }
 
-    // Apply status filter for lectures
-    if (type === 'lectures' && statusFilter !== 'all') {
-      if (statusFilter === 'cancelled') {
-        filtered = filtered.filter(item => item.status === 'cancelled' || item.isCancelled === true);
-      } else if (statusFilter === 'active') {
-        filtered = filtered.filter(item => item.status === 'approved' && item.isCancelled !== true);
-      }
-    }
-
     // Apply sorting for lectures
     if (type === 'lectures') {
       filtered = sortLecturesByStatus(filtered);
     }
 
     return filtered;
-  }, [items, debouncedSearchTerm, type, statusFilter]);
+  }, [items, debouncedSearchTerm, type]);
 
   // Reset page when search changes
   useEffect(() => {
@@ -315,10 +301,6 @@ const ElementPage = ({ type }) => {
 
   const handleSearchChange = useCallback((event) => {
     setState(prev => ({ ...prev, searchTerm: event.target.value }));
-  }, []);
-
-  const handleStatusFilterChange = useCallback((event) => {
-    setState(prev => ({ ...prev, statusFilter: event.target.value, page: 1 }));
   }, []);
 
   const handleAddClick = useCallback(() => {
@@ -558,7 +540,7 @@ const ElementPage = ({ type }) => {
           )}
 
       {/* Search and Add Button */}
-      <Box sx={{ display: 'flex', gap: 2, mb: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+      <Box sx={{ display: 'flex', gap: 2, mb: 4, flexWrap: 'wrap', alignItems: 'center', justifyContent: type === 'lectures' ? 'center' : 'flex-start' }}>
         {/* Select All Checkbox for Admin */}
         {isAdmin && currentItems.length > 0 && (
           <Box display="flex" alignItems="center">
@@ -572,38 +554,21 @@ const ElementPage = ({ type }) => {
             </Typography>
           </Box>
         )}
-        <TextField
-          fullWidth={type !== 'lectures'}
-          variant="outlined"
-          placeholder="Pretraži..."
-          value={searchTerm}
-          onChange={handleSearchChange}
-          sx={{ flex: type === 'lectures' ? 1 : 'auto' }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon />
-              </InputAdornment>
-            ),
-          }}
-        />
-        
-        {/* Status filter for lectures */}
-        {type === 'lectures' && (
-          <FormControl sx={{ minWidth: 200 }}>
-            <InputLabel id="status-filter-label">Prikaži</InputLabel>
-            <Select
-              labelId="status-filter-label"
-              id="status-filter"
-              value={statusFilter}
-              label="Prikaži"
-              onChange={handleStatusFilterChange}
-            >
-              <MenuItem value="all">Sva predavanja</MenuItem>
-              <MenuItem value="active">Aktivna predavanja</MenuItem>
-              <MenuItem value="cancelled">Otkazana predavanja</MenuItem>
-            </Select>
-          </FormControl>
+        {type !== 'lectures' && (
+          <TextField
+            fullWidth
+            variant="outlined"
+            placeholder="Pretraži..."
+            value={searchTerm}
+            onChange={handleSearchChange}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon />
+                </InputAdornment>
+              ),
+            }}
+          />
         )}
         
         <Button
@@ -613,7 +578,7 @@ const ElementPage = ({ type }) => {
           onClick={handleAddClick}
           sx={{ 
             whiteSpace: 'nowrap',
-            px: 5,
+            px: { xs: 2, sm: 5 },
             py: 1
           }}
         >
@@ -626,7 +591,7 @@ const ElementPage = ({ type }) => {
         <LecturesSection 
           lectures={currentItems}
           isLoading={isLoading}
-          title={config.title}
+          title={null}
           emptyMessage={
             debouncedSearchTerm
               ? 'Nema rezultata za vašu pretragu'

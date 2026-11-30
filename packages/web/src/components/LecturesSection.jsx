@@ -33,9 +33,11 @@ const LecturesSection = ({
   if (isLoading) {
     return (
       <Box sx={{ width: '100%' }}>
-        <Typography variant="h4" component="h2" gutterBottom sx={{ mb: 1, textAlign: 'center' }}>
-          {title}
-        </Typography>
+        {title && (
+          <Typography variant="h4" component="h2" gutterBottom sx={{ mb: 1, textAlign: 'center' }}>
+            {title}
+          </Typography>
+        )}
         {subtitle && (
           <Typography variant="p" component="p" gutterBottom sx={{ mb: 2, textAlign: 'center' }}>
             {subtitle}
@@ -48,9 +50,11 @@ const LecturesSection = ({
 
   return (
     <Box sx={{ width: '100%', textAlign: 'center' }}>
-      <Typography variant="h4" component="h2" gutterBottom sx={{ mb: 1 }}>
-        {title}
-      </Typography>
+      {title && (
+        <Typography variant="h4" component="h2" gutterBottom sx={{ mb: 1 }}>
+          {title}
+        </Typography>
+      )}
       {subtitle && (
         <Typography variant="p" component="p" gutterBottom sx={{ mb: 2 }}>
           {subtitle}

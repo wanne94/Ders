@@ -21,7 +21,9 @@ const GridLayout = ({
     },
     lectures: {
       minWidth: '300px',
-      maxWidth: '350px'
+      maxWidth: '350px',
+      // Kartica dersa ima tekst i sliku jedno do drugog, pa u pola širine telefona tekst nestane
+      mobileColumns: 1
     },
     organizations: {
       minWidth: '300px',
@@ -55,7 +57,7 @@ const GridLayout = ({
       sx={{
         display: 'grid',
         gridTemplateColumns: {
-          xs: 'repeat(2, 1fr)',
+          xs: `repeat(${config.mobileColumns || 2}, minmax(0, 1fr))`,
           sm: 'repeat(2, 1fr)',
           md: 'repeat(3, 1fr)',
           lg: 'repeat(4, 1fr)',

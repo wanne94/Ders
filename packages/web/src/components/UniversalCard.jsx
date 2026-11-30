@@ -267,7 +267,7 @@ const UniversalCard = React.memo(({ data }) => {
   return (
     <Card
       className={`flex flex-col relative overflow-hidden hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200 cursor-pointer w-full ${
-        isOrganizationCard ? 'min-h-[260px]' : 'h-[240px]'
+        isOrganizationCard ? 'min-h-[260px]' : isLectureCard ? 'min-h-[240px]' : 'h-[240px]'
       } ${isLectureCard && isCancelled ? 'opacity-85' : ''}`}
       onClick={displayData.onClick}
     >
@@ -306,7 +306,7 @@ const UniversalCard = React.memo(({ data }) => {
             ? 'h-full p-4 flex flex-col items-center justify-center text-center gap-2'
             : isOrganizationCard
               ? 'p-0 h-full flex flex-col'
-              : 'h-full p-4 flex flex-col overflow-hidden'
+              : 'flex-1 p-4 flex flex-col overflow-hidden'
         }
       >
         {isOrganizationCard ? (
@@ -395,7 +395,7 @@ const UniversalCard = React.memo(({ data }) => {
             {/* Title section for lectures - full width */}
             {displayData.type === 'lecture' && (
               <>
-                <h2 className="text-base font-bold mb-2 mt-6 text-left w-full text-gray-900 truncate">
+                <h2 className="text-base font-bold mb-2 mt-6 text-left w-full text-gray-900 line-clamp-2 break-words">
                   {displayData.title}
                   {data.lecturePart && ` (dio ${data.lecturePart}.)`}
                 </h2>
@@ -426,9 +426,9 @@ const UniversalCard = React.memo(({ data }) => {
                   {displayData.infoItems.slice(0, 6).map((item, index) => {
                     const Icon = item.icon;
                     return (
-                      <div key={index} className="flex items-center gap-2">
-                        <Icon className="h-3.5 w-3.5 text-gray-400 flex-shrink-0" />
-                        <span className="text-[15px] text-gray-600 line-clamp-1 text-left leading-tight">
+                      <div key={index} className="flex items-start gap-2">
+                        <Icon className="h-3.5 w-3.5 text-gray-400 flex-shrink-0 mt-0.5" />
+                        <span className="text-[15px] text-gray-600 line-clamp-2 break-words min-w-0 text-left leading-tight">
                           {item.text}
                         </span>
                       </div>
