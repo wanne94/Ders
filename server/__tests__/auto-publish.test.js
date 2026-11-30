@@ -1,0 +1,194 @@
+const { decide, findOrg } = require('../services/autoPublish/decide');
+const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
+const { run } = require('../services/autoPublish/run');
+
+const NOW = { date: '2026-12-01', time: '08:40' };
+const extracted = (over = {}) => ({
+  isLecture: true, cancelled: false, conflict: false, confidence: 0.95, title: 'Pohod na Tebuk (3. dio)',
+  daijaName: 'Mirnes Škrijelj', date: '2026-12-07', time: '19:00', afterPrayer: null, city: 'Ilidža',
+  address: 'Trg 22. aprila', organizationName: 'Udruženje Krug', recurring: false, notes: '', ...over
+});
+const ctx = (over = {}) => ({
+  extracted: extracted(), text: '', daija: { _id: 'd1', name: 'Mirnes Škrijelj' }, org: null,
+  hasImage: true, lectures: [], now: NOW, ...over
+});
+const existing = (over = {}) => ({
+  title: 'Sira: Pohod na Tebuk (3. dio)', date: '2026-12-07', city: 'Ilidža', organization: 'Udruženje Krug', daija: 'd1', ...over
+});
+
+describe('decide', () => {
+  test('potpuna i jasna najava se objavljuje', () => {
+    expect(decide(ctx())).toEqual({ action: 'publish', reasons: [] });
+    expect(decide(ctx({ extracted: extracted({ time: '', afterPrayer: 'jacija' }) })).action).toBe('publish');
+  });
+
+  test.each([
+    ['nije predavanje', { isLecture: false }],
+    ['nema datuma', { date: null }],
+    ['prošli datum', { date: '2026-11-30' }],
+    ['danas, a već počelo', { date: '2026-12-01', time: '07:00' }]
+  ])('preskače: %s', (_, over) => {
+    expect(decide(ctx({ extracted: extracted(over) })).action).toBe('skip');
+  });
+
+  test.each([
+    ['nepoznat predavač', {}, { daija: null }],
+    ['nema teme', { title: '' }, {}],
+    ['nema grada', { city: '' }, {}],
+    ['nema vremena', { time: '' }, {}],
+    ['mala sigurnost', { confidence: 0.6 }, {}],
+    ['ponavljajući termin', { recurring: true }, {}],
+    ['tekst i plakat se ne slažu', { conflict: true }, {}],
+    ['nema plakata', {}, { hasImage: false }],
+    ['tekst spominje otkazivanje', {}, { text: 'Predavanje se OTKAZUJE' }]
+  ])('čeka admina: %s', (_, over, extra) => {
+    const result = decide(ctx({ extracted: extracted(over), ...extra }));
+    expect(result.action).toBe('review');
+    expect(result.reasons.length).toBeGreaterThan(0);
+  });
+
+  test('današnji termin bez satnice poslije podne čeka admina, ujutro se objavljuje', () => {
+    const today = extracted({ date: '2026-12-01', time: '', afterPrayer: 'jacija' });
+    expect(decide(ctx({ extracted: today })).action).toBe('publish');
+    expect(decide(ctx({ extracted: today, now: { date: '2026-12-01', time: '20:40' } })).action).toBe('review');
+  });
+
+  test('otkazivanje čeka admina i kad Claude kaže da nije najava', () => {
+    expect(decide(ctx({ extracted: extracted({ isLecture: false, cancelled: true }) })).action).toBe('review');
+  });
+
+  test('isto predavanje koje je već na sajtu je duplikat', () => {
+    expect(decide(ctx({ lectures: [existing()] })).action).toBe('duplicate');
+  });
+
+  test('isti datum i organizacija s drugom temom: čeka admina', () => {
+    expect(decide(ctx({ lectures: [existing({ title: 'Olakšani fikh', daija: 'd9' })] })).action).toBe('review');
+  });
+
+  test('drugi dio serijala na isti dan nije duplikat, a drugi datum ne smeta', () => {
+    expect(decide(ctx({ lectures: [existing({ title: 'Pohod na Tebuk (2. dio)' })] })).action).toBe('review');
+    expect(decide(ctx({ lectures: [existing({ date: '2026-12-14' })] })).action).toBe('publish');
+  });
+});
+
+describe('findOrg', () => {
+  const orgs = [
+    { _id: 'a', name: 'Udruženje Fokus Zenica ', facebook: 'https://www.facebook.com/usfokus' },
+    { _id: 'b', name: 'Udruženje Sebilj ', facebook: '' }
+  ];
+  test('po FB linku, zatim po nazivu; nepoznato je null', () => {
+    expect(findOrg({ pageUrl: 'https://facebook.com/usfokus/', name: '' }, orgs)._id).toBe('a');
+    expect(findOrg({ pageUrl: null, name: 'U.G. Sebilj' }, orgs)._id).toBe('b');
+    expect(findOrg({ pageUrl: null, name: 'Udruženje MISK' }, orgs)).toBeNull();
+    expect(findOrg({ pageUrl: null, name: 'Udruženje' }, orgs)).toBeNull();
+  });
+});
+
+describe('newPosts', () => {
+  const now = Date.parse('2026-12-01T08:00:00Z');
+  const at = (hoursAgo) => Math.floor(now / 1000) - hoursAgo * 3600;
+  const fb = { pages: [{ page: 'https://www.facebook.com/usfokus', posts: [
+    { postId: '1', url: 'https://www.facebook.com/usfokus/posts/a', postedAt: at(1), text: 'x', imageUrl: 'https://i/1' },
+    { postId: '2', url: 'https://www.facebook.com/usfokus/posts/b', postedAt: at(100), text: 'staro' },
+    { postId: '3', url: 'https://www.facebook.com/usfokus/posts/c', postedAt: at(2), text: null, imageUrl: null }
+  ] }] };
+  const tg = { channels: [{ channel: 'ugkrug', posts: [
+    { id: 'ugkrug/5', url: 'https://t.me/ugkrug/5', postedAt: at(3), text: null, image: 'https://i/5' }
+  ] }] };
+
+  test('uzima neviđene, svježe i neprazne, najstarije prvo', () => {
+    expect(newPosts({ fb, tg, seen: new Set(), now, maxAgeHours: 72 }).map((p) => p.key)).toEqual(['tg:ugkrug/5', 'fb:1']);
+  });
+
+  test('stranica bez posts (stariji ili neuspio dohvat) ne ruši obradu', () => {
+    const broken = { pages: [{ page: 'https://www.facebook.com/x', ok: false }, ...fb.pages] };
+    expect(newPosts({ fb: broken, tg, seen: new Set(), now, maxAgeHours: 72 })).toHaveLength(2);
+  });
+
+  test('viđene preskače', () => {
+    expect(newPosts({ fb, tg, seen: new Set(['fb:1']), now, maxAgeHours: 72 }).map((p) => p.key)).toEqual(['tg:ugkrug/5']);
+  });
+
+  test('postKeys vraća sve, za početno označavanje', () => {
+    expect(postKeys({ fb, tg }).sort()).toEqual(['fb:1', 'fb:2', 'fb:3', 'tg:ugkrug/5']);
+  });
+});
+
+describe('downloadImageFor', () => {
+  const html = '<div class="tgme_widget_message_wrap"><div data-post="ugkrug/5"><a class="tgme_widget_message_photo_wrap" style="background-image:url(\'https://cdn/svjeze\')"></a><time datetime="2026-12-01T07:00:00+00:00" class="time">x</time></div></div>';
+  const fetchFn = jest.fn(async () => ({ status: 200, text: async () => html }));
+  const download = jest.fn(async (url) => {
+    if (url === 'https://cdn/staro') throw new Error('404');
+    return url;
+  });
+
+  test('istekao Telegram link zamjenjuje svježim', async () => {
+    const post = { key: 'tg:ugkrug/5', handle: 'ugkrug', imageUrl: 'https://cdn/staro' };
+    await expect(downloadImageFor(post, { download, fetchFn })).resolves.toBe('https://cdn/svjeze');
+    expect(fetchFn.mock.calls[0][0]).toBe('https://t.me/s/ugkrug');
+  });
+
+  test('Facebook greška se samo prosljeđuje', async () => {
+    const post = { key: 'fb:1', handle: 'x', imageUrl: 'https://cdn/staro' };
+    await expect(downloadImageFor(post, { download, fetchFn })).rejects.toThrow('404');
+  });
+});
+
+describe('run', () => {
+  const post = (key, over = {}) => ({ key, sourceUrl: `https://t.me/x/${key}`, pageUrl: null, handle: 'x', text: 't', imageUrl: 'https://i', postedAt: 1, ...over });
+  const deps = (over = {}) => ({
+    download: jest.fn(async () => Buffer.from('img')),
+    extract: jest.fn(async () => extracted()),
+    apply: jest.fn(async () => ({ status: 'ok' })),
+    ...over
+  });
+  const snapshot = () => ({ lectures: [], daije: [{ _id: 'd1', name: 'Mirnes Škrijelj' }], orgs: [], sourceUrls: [] });
+  const go = (posts, d, extra = {}) => run({ posts, snapshot: snapshot(), deps: d, confirm: true, now: NOW, maxPublish: 10, ...extra });
+
+  test('ista najava s dva izvora objavljuje se jednom', async () => {
+    const d = deps();
+    const result = await go([post('a'), post('b')], d);
+    expect(d.apply).toHaveBeenCalledTimes(1);
+    expect(result.items.map((i) => i.action)).toEqual(['publish', 'duplicate']);
+    expect(result.done).toEqual(['a', 'b']);
+  });
+
+  test('dry-run ništa ne upisuje i ništa ne označava', async () => {
+    const d = deps();
+    const result = await go([post('a')], d, { confirm: false });
+    expect(d.apply).not.toHaveBeenCalled();
+    expect(result.done).toEqual([]);
+  });
+
+  test('greška ekstrakcije ili upisa ostavlja objavu za idući put', async () => {
+    const failing = deps({ extract: jest.fn(async () => { throw new Error('API'); }) });
+    expect((await go([post('a')], failing)).done).toEqual([]);
+    const noWrite = deps({ apply: jest.fn(async () => { throw new Error('ssh'); }) });
+    expect((await go([post('a')], noWrite)).done).toEqual([]);
+  });
+
+  test('neuspjelo preuzimanje slike ostavlja objavu za idući put', async () => {
+    const d = deps({ download: jest.fn(async () => { throw new Error('403'); }) });
+    const result = await go([post('a')], d);
+    expect(d.download).toHaveBeenCalledWith(expect.objectContaining({ key: 'a' }));
+    expect(d.extract).not.toHaveBeenCalled();
+    expect(result.done).toEqual([]);
+  });
+
+  test('preko limita objava ide na pregled, a otkazivanje se u naslovu vidi', async () => {
+    const d = deps({ extract: jest.fn()
+      .mockResolvedValueOnce(extracted())
+      .mockResolvedValueOnce(extracted({ date: '2026-12-09' }))
+      .mockResolvedValueOnce(extracted({ date: '2026-12-11', cancelled: true })) });
+    const result = await go([post('a'), post('b'), post('c')], d, { maxPublish: 1 });
+    expect(result.items.map((i) => i.action)).toEqual(['publish', 'review', 'review']);
+    expect(d.apply.mock.calls[2][0].extracted.title).toMatch(/^OTKAZANO: /);
+  });
+
+  test('već poznat sourceUrl se ne šalje Claudeu', async () => {
+    const d = deps();
+    const result = await go([post('a')], d, { snapshot: { ...snapshot(), sourceUrls: ['https://t.me/x/a'] } });
+    expect(d.extract).not.toHaveBeenCalled();
+    expect(result.done).toEqual(['a']);
+  });
+});

@@ -3,7 +3,7 @@ const { extractLecture, cleanExtraction, classify } = require('../services/scrap
 
 const base = {
   isLecture: true, confidence: 0.9, title: 'Sabur', daijaName: 'Amir Durmić', date: '2026-12-05', time: '19:00',
-  city: 'Tuzla', address: 'Ulica 1', organizationName: 'A', recurring: false, notes: '', afterPrayer: null
+  city: 'Tuzla', address: 'Ulica 1', organizationName: 'A', cancelled: false, conflict: false, recurring: false, notes: '', afterPrayer: null
 };
 const item = { source: 'fb_post', text: 'Tekst objave', postedAt: new Date('2026-11-28T10:00:00Z') };
 

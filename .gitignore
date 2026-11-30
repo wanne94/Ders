@@ -122,3 +122,7 @@ server/scripts/fb-poc-output/
 
 # Oznaka blokade FB uvoza
 server/scripts/scrape-state/
+
+# Izlaz Telegram probnog dohvata (tuđi sadržaj)
+server/scripts/tg-poc-output/
+server/scripts/auto-publish-state/

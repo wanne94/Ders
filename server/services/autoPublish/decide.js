@@ -1,0 +1,84 @@
+// Šta se objavljuje samo, a šta čeka admina. Pri svakoj sumnji: čeka admina.
+const { normalizeSourceUrl } = require('../scraper/facebookUrl');
+const { personKey } = require('../scraper/matchDaija');
+
+const MIN_CONFIDENCE = 0.85;
+const CANCEL_WORDS = /otkaz|odgo[dđ]|odga[dđ]|pomjer|prolong/i;
+const GENERIC = new Set(['udruzenje', 'udruzenja', 'ug', 'u', 'g', 'ou', 'o', 'omladinsko', 'islamsko', 'islamski',
+  'centar', 'gradana', 'za', 'i', 'uoe']);
+
+const words = (value) => personKey(String(value || '').replace(/["„“”'’:()–—-]/g, ' ')).split(' ').filter(Boolean);
+const orgKey = (name) => words(name).filter((w) => !GENERIC.has(w));
+const pageKey = (url) => (normalizeSourceUrl(url) || '').toLowerCase();
+
+// Organizacija po FB linku, inače po nazivu. Samo jedan pogodak je pogodak.
+function findOrg({ pageUrl, name }, orgs) {
+  const page = pageKey(pageUrl);
+  const byPage = page ? orgs.filter((o) => pageKey(o.facebook) === page) : [];
+  if (byPage.length === 1) return byPage[0];
+  const wanted = orgKey(name);
+  if (!wanted.length) return null;
+  const hits = orgs.filter((o) => {
+    const key = orgKey(o.name);
+    if (!key.length) return false;
+    const [small, big] = key.length < wanted.length ? [key, wanted] : [wanted, key];
+    return small.every((w) => big.includes(w));
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
+// Različit redni broj dijela znači različito predavanje
+const numbers = (title) => (String(title).match(/\d+/g) || []).join(',');
+function similarTitle(a, b) {
+  const [x, y] = [words(a), words(b)];
+  if (!x.length || !y.length || numbers(a) !== numbers(b)) return false;
+  const [small, big] = x.length < y.length ? [x, new Set(y)] : [y, new Set(x)];
+  return small.filter((w) => big.has(w)).length / small.length >= 0.8;
+}
+
+const same = (a, b) => Boolean(a) && Boolean(b) && String(a) === String(b);
+const sameText = (a, b) => orgKey(a).length > 0 && orgKey(a).join(' ') === orgKey(b).join(' ');
+
+function compare({ extracted, daija, org, lectures }) {
+  const organization = org?.name || extracted.organizationName;
+  const city = extracted.city || org?.city;
+  let related = false;
+  for (const lecture of lectures.filter((l) => l.date === extracted.date)) {
+    const sameOrg = same(lecture.organizationId, org?._id) || sameText(lecture.organization, organization);
+    const sameCity = !city || !lecture.city || sameText(city, lecture.city);
+    if (similarTitle(lecture.title, extracted.title) && (sameOrg || sameCity)) return 'duplicate';
+    if (sameOrg || same(lecture.daija, daija?._id)) related = true;
+  }
+  return related ? 'related' : 'none';
+}
+
+function decide({ extracted, text, daija, org, hasImage, lectures, now }) {
+  const e = extracted;
+  const cancelled = e.cancelled || CANCEL_WORDS.test(text || '');
+  const skip = (reason) => ({ action: 'skip', reasons: [reason] });
+  if (!e.isLecture && !e.cancelled) return skip('nije najava predavanja');
+  if (!e.date) return skip('nema određen datum');
+  if (e.date < now.date || (e.date === now.date && e.time && e.time <= now.time)) return skip('termin je prošao');
+
+  const match = compare({ extracted: e, daija, org, lectures });
+  if (match === 'duplicate' && !cancelled) return { action: 'duplicate', reasons: [] };
+
+  const reasons = [
+    [cancelled, 'moguće otkazivanje ili pomjeranje termina'],
+    [match !== 'none' && (cancelled || match === 'related'), 'na isti datum već postoji predavanje iste organizacije ili predavača'],
+    [e.conflict, 'tekst i plakat se ne slažu'],
+    [e.recurring, 'ponavljajući termin'],
+    [!(e.confidence >= MIN_CONFIDENCE), 'mala sigurnost prepoznavanja'],
+    [!e.title, 'nema teme'],
+    [!daija, e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
+    [!e.city && !org?.city, 'nema grada'],
+    [!e.time && !e.afterPrayer, 'nema vremena'],
+    [e.date === now.date && !e.time && now.time >= '12:00', 'današnji termin bez satnice, možda je već počeo'],
+    [!org && !e.organizationName, 'nema organizatora'],
+    [!hasImage, 'nema plakata']
+  ].filter(([bad]) => bad).map(([, reason]) => reason);
+
+  return { action: reasons.length ? 'review' : 'publish', reasons };
+}
+
+module.exports = { decide, findOrg };

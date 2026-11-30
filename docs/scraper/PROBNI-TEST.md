@@ -54,3 +54,29 @@ Zatim `crontab -e`:
 ```
 
 Uklanjanje po završetku: `crontab -e` i obrisati red s oznakom `ders-fb-poc`.
+
+## Izmjena 2026-11-30: sve FB stranice
+
+U FB cron su, na zahtjev korisnika, dodate sve FB stranice iz [IZVORI.md](IZVORI.md) (ukupno 31). Linkovi su u `server/scripts/fb-poc-output/cron-fb.sh` (nije u gitu), timeout je 25 min:
+
+```cron
+0 8,20 * * * cd <repo> && /usr/bin/flock -n /tmp/ders-fb-poc.lock /usr/bin/timeout 25m /bin/sh server/scripts/fb-poc-output/cron-fb.sh >> server/scripts/fb-poc-output/cron.log 2>&1 # ders-fb-poc
+```
+
+`fb-poc-report.js` traži tačno 4 stranice, pa **izvještaj s ovim rasporedom ne može dati PROLAZ**. Stari crontab (4 stranice): `fb-poc-output/crontab-4-stranice.bak`.
+
+## Telegram
+
+Dohvat javnih kanala preko `t.me/s/<kanal>`, bez prijave i baze ([dizajn](../superpowers/specs/2026-11-30-telegram-probni-dohvat-design.md)). Vidi samo najnovije objave (do oko 20).
+
+```bash
+node server/scripts/tg-poc.js <kanal ili link>...
+```
+
+Rezultati: `server/scripts/tg-poc-output/` (`run-*.json`, `summary.log`; nije u gitu). Kanali za cron su u `cron-tg.sh` u istom folderu. Poslije izmjene [IZVORI.md](IZVORI.md) ni `cron-tg.sh` ni `cron-fb.sh` se ne mijenjaju sami.
+
+```cron
+0 8,20 * * * cd <repo> && /usr/bin/flock -n /tmp/ders-tg-poc.lock /usr/bin/timeout 10m /bin/sh server/scripts/tg-poc-output/cron-tg.sh >> server/scripts/tg-poc-output/cron.log 2>&1 # ders-tg-poc
+```
+
+Uklanjanje: `crontab -e` i obrisati red s oznakom `ders-tg-poc`.

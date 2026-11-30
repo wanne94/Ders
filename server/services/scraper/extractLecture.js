@@ -21,6 +21,8 @@ const properties = {
   city: nullableString,
   address: { ...nullableString, description: 'mjesto i/ili adresa održavanja' },
   organizationName: { ...nullableString, description: 'organizator' },
+  cancelled: { type: 'boolean', description: 'true ako tekst ili plakat kaže da se predavanje otkazuje ili pomjera' },
+  conflict: { type: 'boolean', description: 'true ako se tekst i plakat ne slažu oko datuma, vremena, mjesta, predavača ili održavanja' },
   recurring: { type: 'boolean', description: 'true za ponavljajuće termine, npr. "svakog petka"' },
   notes: { type: 'string', description: 'kratka napomena adminu na bosanskom: nejasnoće, više predavača, opisno vrijeme' }
 };
@@ -29,6 +31,7 @@ const SCHEMA = { type: 'object', properties, required: Object.keys(properties), 
 const SYSTEM = `Iz objava džamija, medžlisa i udruženja u BiH izvlačiš podatke o najavljenim predavanjima (dersovima).
 Podaci idu adminu na pregled i zatim na javni kalendar predavanja, pa je bolje ostaviti polje null nego pogađati.
 Izvori su tekst objave i plakat. Ako se razlikuju, prednost ima plakat, a razliku navedi u notes.
+Za otkazano ili pomjereno predavanje popuni datum i ostale podatke termina na koji se otkazivanje odnosi.
 Halke (npr. halka Kur'ana ili tefsira) i seminari s najavljenim terminom također se računaju kao predavanje.
 Izvještaji o već održanim predavanjima, čestitke, humanitarne akcije, kursevi s upisom i slično nisu predavanje.
 Relativne datume ("u petak", "sutra") računaj od datuma objave. Ako godina nije napisana, uzmi prvu takvu godinu od datuma objave.
@@ -66,6 +69,8 @@ function cleanExtraction(raw) {
     city: text(raw.city),
     address: text(raw.address),
     organizationName: text(raw.organizationName),
+    cancelled: raw.cancelled === true,
+    conflict: raw.conflict === true,
     recurring: raw.recurring === true,
     notes: text(raw.notes)
   };
