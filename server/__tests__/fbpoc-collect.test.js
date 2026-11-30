@@ -37,7 +37,7 @@ describe('fetchPlugin', () => {
 });
 
 // Lažni browser: samo ono što collectBrowser dira na Playwright stranici
-function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = false } = {}) {
+function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = false, hangBody = false } = {}) {
   const state = { scrolls: 0, closed: false };
   let onResponse;
   const hidden = { first: () => hidden, isVisible: async () => false };
@@ -54,7 +54,7 @@ function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = fal
         onResponse({
           url: () => 'https://www.facebook.com/api/graphql/',
           status: () => graphqlStatus,
-          text: async () => { if (failBody) throw new Error('nema tijela'); return `odgovor-${state.scrolls}`; }
+          text: async () => { if (hangBody) return new Promise(() => {}); if (failBody) throw new Error('nema tijela'); return `odgovor-${state.scrolls}`; }
         });
       }
     }
@@ -91,6 +91,13 @@ describe('collectBrowser', () => {
     expect(state.scrolls).toBe(1);
     expect(state.closed).toBe(true);
   });
+
+  test('odgovor koji se nikad ne završi ne blokira pokretanje', async () => {
+    const { browser, state } = fakeBrowser({ hangBody: true });
+    const result = await collectBrowser(browser, PAGE, () => false, { captureTimeoutMs: 10 });
+    expect(result.captureErrors).toBe(4);
+    expect(state.closed).toBe(true);
+  }, 2000);
 
   test('nesnimljen odgovor se broji', async () => {
     const { browser } = fakeBrowser({ failBody: true });

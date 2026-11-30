@@ -1,11 +1,17 @@
-const { buildReport, parseReference } = require('../services/fbPoc/report');
+const { buildReport: build, parseReference } = require('../services/fbPoc/report');
 
 const PAGE = 'https://www.facebook.com/primjer';
 const link = (id) => `${PAGE}/posts/${id}`;
 const post = (postedAt, id) => ({ postedAt, url: id ? link(id) : null, text: '' });
 const page = ({ plugin = [], browser = [], pluginOnly = [], warnings = [], ok = true, noControl = false, url = PAGE } = {}) =>
   ({ page: url, ok, noControl, warnings, pluginPosts: plugin, browserPosts: browser, comparison: { pluginOnly } });
-const run = (pages = [page()], extra = {}) => ({ startedAt: 'a', finishedAt: 'b', blocked: false, pages, ...extra });
+const others = () => [page({ url: `${PAGE}-b` }), page({ url: `${PAGE}-c` })];
+const run = (pages = [page()], extra = {}) => ({ finishedAt: 'b', blocked: false, pages: [...pages, ...others()], ...extra });
+const START = '2026-12-01';
+// n-ti termin testa, lokalno 08:00 ili 20:00
+const slot = (n, minute = 0) => new Date(2026, 11, 1 + Math.floor(n / 2), n % 2 ? 20 : 8, minute).toISOString();
+const timed = (list) => list.map((r, n) => ({ startedAt: slot(n), ...r }));
+const buildReport = (list, reference) => build(list.every((r) => r.startedAt) ? list : timed(list), reference, { start: START });
 const runs = (n, first) => [first, ...Array.from({ length: n - 1 }, () => run())];
 const ref = (postedAt, id, url = PAGE) => ({ page: url, postedAt, url: id ? link(id) : '' });
 
@@ -90,6 +96,60 @@ describe('uparivanje s referencom', () => {
     const report = buildReport([run([page({ browser: [post(1000, 'a')] })]), run([page({ browser: [post(1000, 'b')] })])], []);
     expect(report.changedLinks).toEqual([{ page: PAGE, postedAt: 1000, urls: [link('a'), link('b')] }]);
   });
+});
+
+describe('termini', () => {
+  const full = () => run([page({ browser: numbered })]);
+  const scheduled = (n) => timed(Array.from({ length: n }, full));
+  const manual = (startedAt, extra) => ({ ...full(), startedAt, ...extra });
+
+  test('ručna pokretanja i ponavljanja u istom terminu ne povećavaju broj', () => {
+    const extra = [manual(new Date(2026, 11, 3, 12, 0).toISOString()), manual(slot(0, 5)), manual(slot(1, 10))];
+    expect(buildReport([...scheduled(19), ...extra], references)).toMatchObject({ executed: 19, missed: 9, passed: false });
+  });
+
+  test('prvi run u terminu se računa, pa kasnije uspješno ponavljanje ne popravlja pad', () => {
+    const failed = { ...run([page({ ok: false })]), startedAt: slot(0) };
+    const list = [failed, manual(slot(0, 5)), ...scheduled(20).slice(1)];
+    expect(buildReport(list, references).successRate).toBe(0.95);
+  });
+
+  test('pokretanja prije i poslije 14 dana se ne računaju, ni za pokrivenost', () => {
+    const outside = [new Date(2026, 10, 30, 8), new Date(2026, 11, 15, 8)].map((d) => ({ ...run([page({ browser: [post(99000, 99)] })]), startedAt: d.toISOString() }));
+    const report = buildReport([...scheduled(20), ...outside], [...references, ref(99000, 99)]);
+    expect(report).toMatchObject({ executed: 20, coverage: 5 / 6 });
+  });
+
+  test('ručni run ne pokriva referencu', () => {
+    const extra = { ...run([page({ browser: [post(99000, 99)] })]), startedAt: new Date(2026, 11, 3, 12).toISOString() };
+    expect(buildReport([...scheduled(20), extra], [ref(99000, 99)]).coverage).toBe(0);
+  });
+
+  test('blokada u ručnom pokretanju se i dalje broji', () => {
+    const extra = manual(new Date(2026, 11, 3, 12).toISOString(), { blocked: true });
+    expect(buildReport([...scheduled(20), extra], references)).toMatchObject({ blocked: 1, passed: false });
+  });
+
+  test('bez datuma početka je greška', () => {
+    expect(() => build([], [], {})).toThrow('start');
+  });
+
+  test('run s manje stranica ili drugom stranicom nije uspješan', () => {
+    const list = scheduled(20);
+    list[1] = { ...list[1], pages: list[1].pages.slice(0, 1) };
+    list[2] = { ...list[2], pages: [...list[2].pages.slice(0, 2), page({ url: `${PAGE}-x` })] };
+    expect(buildReport(list, references).successRate).toBe(0.9);
+  });
+
+  test('ako se redovno prate manje od 3 stranice, test ne prolazi', () => {
+    const list = scheduled(20).map((r) => ({ ...r, pages: r.pages.slice(0, 2) }));
+    expect(buildReport(list, references)).toMatchObject({ successRate: 0, passed: false });
+  });
+});
+
+test('velika i mala slova u linku stranice u referenci nisu bitna', () => {
+  const report = buildReport([run([page({ browser: [post(1000)] })])], [ref(1000, null, 'https://www.facebook.com/PRIMJER')]);
+  expect(report.coverage).toBe(1);
 });
 
 describe('parseReference', () => {

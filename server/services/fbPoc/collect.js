@@ -1,5 +1,6 @@
 // Dohvat za probni test. Bez logina i bez izmjene User-Agenta; odgovori se samo čitaju.
 const MAX_SCROLLS = 4;
+const CAPTURE_TIMEOUT_MS = 20000;
 const LOGIN_WALL = '[role="dialog"] input[name="pass"]';
 const CAPTCHA = 'iframe[src*="captcha"], #captcha';
 
@@ -25,7 +26,7 @@ async function fetchPlugin(pageUrl, fetchImpl = fetch) {
 
 const isVisible = (locator) => locator.isVisible().catch(() => false);
 
-async function collectBrowser(browser, pageUrl, isDone) {
+async function collectBrowser(browser, pageUrl, isDone, { captureTimeoutMs = CAPTURE_TIMEOUT_MS } = {}) {
   const context = await browser.newContext({ locale: 'bs-BA', viewport: { width: 1280, height: 900 } });
   try {
     const page = await context.newPage();
@@ -42,10 +43,13 @@ async function collectBrowser(browser, pageUrl, isDone) {
         blocked = error;
         return;
       }
-      pending.push(response.text().then(
+      // Odgovor koji se nikad ne završi ne smije zaglaviti pokretanje
+      let timer;
+      const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), captureTimeoutMs); });
+      pending.push(Promise.race([response.text(), timeout]).then(
         (body) => { payloads.push({ type: 'graphql', body }); },
         () => { captureErrors++; }
-      ));
+      ).finally(() => clearTimeout(timer)));
     });
 
     // Čeka snimanje i provjerava blokadu prije svakog sljedećeg koraka

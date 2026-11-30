@@ -8,12 +8,45 @@ const REFERENCE_TOLERANCE_SEC = 120;
 const normalize = (url) => (url ? normalizeSourceUrl(url, 'facebook')?.toLowerCase() || null : null);
 const ratio = (part, total) => (total ? part / total : 0);
 
+// Termini iz crona, po lokalnom vremenu; 14 dana po 2 termina
+const SLOT_HOURS = [8, 20];
+const SLOT_GRACE_MIN = 15;
+const TEST_DAYS = 14;
+const PAGE_COUNT = 3;
+
+// Prvi run svakog termina unutar testa. Ručna pokretanja i ponavljanja se ne računaju.
+function scheduledRuns(runs, start) {
+  const [year, month, day] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(start || '')?.slice(1).map(Number) || [];
+  if (!year) throw new Error('Izvještaj: start mora biti datum početka testa (YYYY-MM-DD)');
+  const slots = new Map();
+  for (const run of [...runs].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+    const at = new Date(run.startedAt);
+    // UTC aritmetika nad lokalnim datumom, da pomjeranje sata ne smeta
+    const index = (Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) - Date.UTC(year, month - 1, day)) / 86400000;
+    if (!(index >= 0 && index < TEST_DAYS) || !SLOT_HOURS.includes(at.getHours()) || at.getMinutes() >= SLOT_GRACE_MIN) continue;
+    const key = `${index}-${at.getHours()}`;
+    if (!slots.has(key)) slots.set(key, run);
+  }
+  return [...slots.values()];
+}
+
+const pageSet = (run) => run.pages.map((p) => p.page.toLowerCase()).sort().join(' ');
+
+// Najčešći skup stranica među terminima; mora imati tačno 3 stranice
+function expectedPageSet(runs) {
+  const counts = new Map();
+  for (const run of runs) counts.set(pageSet(run), (counts.get(pageSet(run)) || 0) + 1);
+  const [set] = [...counts].sort((a, b) => b[1] - a[1])[0] || [''];
+  return new Set(set.split(' ')).size === PAGE_COUNT ? set : null;
+}
+
 // Sve različite objave jedne stranice kroz sva pokretanja
 function collectPosts(runs) {
   const pages = new Map();
   for (const result of runs.flatMap((run) => run.pages)) {
-    if (!pages.has(result.page)) pages.set(result.page, []);
-    const known = pages.get(result.page);
+    const key = result.page.toLowerCase();
+    if (!pages.has(key)) pages.set(key, []);
+    const known = pages.get(key);
     // Browser prvo (ima link), pa objave Plugina koje mu ne odgovaraju
     const inRun = [...result.browserPosts, ...comparePosts(result.pluginPosts, result.browserPosts).pluginOnly];
     for (const post of inRun) {
@@ -34,7 +67,7 @@ function matchReference(pages, reference) {
   const used = new Set();
   const matches = new Map();
   const take = (item, post) => { matches.set(item, post); used.add(post); };
-  const postsOf = (item) => pages.get(normalizeSourceUrl(item.page, 'facebook')) || [];
+  const postsOf = (item) => pages.get(normalize(item.page)) || [];
 
   for (const item of reference) {
     const url = normalize(item.url);
@@ -51,17 +84,21 @@ function matchReference(pages, reference) {
   return matches;
 }
 
-const succeeded = (run) => Boolean(run.finishedAt) && !run.blocked && run.pages.every((p) => p.ok && !p.noControl);
+const succeeded = (run, expected) => Boolean(run.finishedAt) && !run.blocked
+  && pageSet(run) === expected && run.pages.every((p) => p.ok && !p.noControl);
 
-function buildReport(runs, reference) {
+function buildReport(allRuns, reference, { start } = {}) {
+  const runs = scheduledRuns(allRuns, start);
+  const expected = expectedPageSet(runs);
   const pages = collectPosts(runs);
   const matches = matchReference(pages, reference);
 
   const coverage = ratio(matches.size, reference.length);
   const browserWithLink = ratio([...matches.values()].filter((p) => p.browserWithLink).length, reference.length);
   const executed = runs.length;
-  const successRate = ratio(runs.filter(succeeded).length, executed);
-  const blocked = runs.filter((run) => run.blocked).length;
+  const successRate = ratio(runs.filter((run) => succeeded(run, expected)).length, executed);
+  // Blokada se broji i kad je nastala u ručnom pokretanju
+  const blocked = allRuns.filter((run) => run.blocked).length;
   const unwarned = runs.flatMap((run) => run.pages)
     .filter((p) => p.comparison.pluginOnly.length && !p.warnings.some((w) => w.startsWith('samo-plugin'))).length;
   const changedLinks = [...pages].flatMap(([page, posts]) => posts
@@ -73,6 +110,8 @@ function buildReport(runs, reference) {
     browserWithLink,
     successRate,
     executed,
+    missed: TEST_DAYS * SLOT_HOURS.length - executed,
+    ignored: allRuns.length - executed,
     blocked,
     unwarned,
     changedLinks,
