@@ -23,6 +23,26 @@ describe('cleanExtraction', () => {
   });
 });
 
+describe('redni broj dijela u naslovu', () => {
+  test.each([
+    ["Dževami'ul ahbar – trinaesti dio", "Dževami'ul ahbar – 13. dio"],
+    ['Sira (Drugi dio)', 'Sira (2. dio)'],
+    ['FIKH – DVANAESTI DIO', 'FIKH – 12. DIO'],
+    ['Tefsir, dio treći', 'Tefsir, 3. dio'],
+    ['Akida - dvadeset i prvi dio', 'Akida - 21. dio'],
+    ['Akida - četrdeset treći dio', 'Akida - 43. dio'],
+    ['Akida - pedeseti dio', 'Akida - 50. dio'],
+    ['Olakšani fikh – sto šezdeset osmi dio', 'Olakšani fikh – 168. dio'],
+    ['Halka - stoti dio', 'Halka - 100. dio']
+  ])('%s → %s', (input, expected) => {
+    expect(cleanExtraction({ ...base, title: input }).title).toBe(expected);
+  });
+
+  test.each(['Prvi dio noći', 'Peti stub islama', 'Put do čistog srca (43. dio)', 'Drugi svijet'])('ne dira: %s', (title) => {
+    expect(cleanExtraction({ ...base, title }).title).toBe(title);
+  });
+});
+
 describe('afterPrayer', () => {
   test('zadržava poznat namaz kad nema satnice', () => {
     expect(cleanExtraction({ ...base, time: null, afterPrayer: 'jacija' }).afterPrayer).toBe('jacija');
