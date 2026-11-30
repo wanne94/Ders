@@ -4,6 +4,17 @@
  */
 
 /**
+ * Početak predavanja "HH:MM": satnica, inače 30 min nakon vremena namaza. Prazno ako se ne zna.
+ */
+export const getStartTime = (lecture) => {
+  if (lecture?.time) return lecture.time;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(lecture?.prayerTime || '');
+  if (!match) return '';
+  const total = Number(match[1]) * 60 + Number(match[2]) + 30;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/**
  * Calculates the precise status of a lecture based on current time
  * @param {Object} lecture - Lecture object with date, time, and optional duration
  * @returns {Object} - Object with status, timeInfo, and additional metadata
@@ -34,14 +45,13 @@ export const calculateLectureStatus = (lecture) => {
   const now = new Date();
   const lectureDate = new Date(lecture.date);
   
-  // Parse lecture time (default to 12:00 if not provided)
-  let hours = 12;
-  let minutes = 0;
-  if (lecture.time) {
-    const timeParts = lecture.time.split(':');
-    hours = parseInt(timeParts[0]) || 12;
-    minutes = parseInt(timeParts[1]) || 0;
-  }
+  // Bez poznatog početka ne zna se ni kraj: gleda se samo dan
+  const startTime = getStartTime(lecture);
+  if (!startTime) return calculateDayStatus(lectureDate, now);
+
+  const timeParts = startTime.split(':');
+  const hours = parseInt(timeParts[0]) || 12;
+  const minutes = parseInt(timeParts[1]) || 0;
   
   // Set lecture start time
   const lectureStartTime = new Date(lectureDate);
@@ -71,7 +81,7 @@ export const calculateLectureStatus = (lecture) => {
     };
   } else if (timeToEnd > 0) {
     // Currently active - "U toku"
-    const timeInfo = formatTimeUntilEnd(timeToEnd);
+    const timeInfo = 'U toku';
     return {
       status: 'active',
       timeInfo,
@@ -94,6 +104,18 @@ export const calculateLectureStatus = (lecture) => {
       lectureEndTime
     };
   }
+};
+
+const calculateDayStatus = (lectureDate, now) => {
+  const startOfDay = (value) => new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  const days = Math.round((startOfDay(lectureDate) - startOfDay(now)) / 86400000);
+  if (days < 0) {
+    const timeSinceEnd = -days * 86400000;
+    const timeInfo = formatTimeSinceEnd(timeSinceEnd);
+    return { status: 'past', timeInfo, badgeText: timeInfo, badgeColor: 'gray', timeSinceEnd };
+  }
+  const timeInfo = days === 0 ? 'Danas' : days === 1 ? 'Sutra' : `za ${days} dana`;
+  return { status: 'upcoming', timeInfo, badgeText: timeInfo, badgeColor: 'green' };
 };
 
 /**
@@ -132,22 +154,6 @@ export const formatTimeUntilStart = (milliseconds) => {
   // If lecture is 2+ days away
   else {
     return `za ${daysDiff} dana`;
-  }
-};
-
-/**
- * Formats time until lecture ends (for active lectures)
- * @param {number} milliseconds - Time in milliseconds until end
- * @returns {string} - Formatted time string
- */
-export const formatTimeUntilEnd = (milliseconds) => {
-  const totalHours = milliseconds / (1000 * 60 * 60);
-  const hours = Math.ceil(totalHours); // Round up hours
-  
-  if (totalHours >= 1) {
-    return `Završava za ${hours}h`;
-  } else {
-    return 'Završava sada';
   }
 };
 

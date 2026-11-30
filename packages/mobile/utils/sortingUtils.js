@@ -7,7 +7,7 @@
  * 🎯 Associations: Those with upcoming lectures first, others after
  */
 
-import { calculateLectureStatus } from './lectureStatusHelpers';
+import { calculateLectureStatus, getStartTime } from './lectureStatusHelpers';
 
 /**
  * Sort lectures by status - active ("u toku") first, then future lectures, then past lectures (including cancelled)
@@ -28,8 +28,9 @@ export const sortLecturesByStatus = (lectures) => {
       const lectureDateTime = new Date(lecture.date);
       
       // Set lecture time (default to 12:00 if not specified)
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         if (!isNaN(hours) && !isNaN(minutes)) {
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
@@ -77,8 +78,8 @@ export const sortLecturesByStatus = (lectures) => {
       return dateB.getTime() - dateA.getTime();
     } else if (statusA === 'utoku') {
       // Active lectures: sort by time if available
-      if (a.time && b.time) {
-        return a.time.localeCompare(b.time);
+      if (getStartTime(a) && getStartTime(b)) {
+        return getStartTime(a).localeCompare(getStartTime(b));
       }
       return 0;
     } else {
@@ -113,8 +114,9 @@ export const sortLecturesByTime = (lectures) => {
       const lectureDateTime = new Date(lecture.date);
       
       // If time is specified, use it; otherwise default to 12:00
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         if (!isNaN(hours) && !isNaN(minutes)) {
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
@@ -182,8 +184,9 @@ const hasUpcomingLectures = (entity, allLectures) => {
     const lectureDateTime = new Date(lecture.date);
     
     // Set time (default to 12:00 if not specified)
-    if (lecture.time) {
-      const [hours, minutes] = lecture.time.split(':').map(Number);
+    const startTime = getStartTime(lecture);
+    if (startTime) {
+      const [hours, minutes] = startTime.split(':').map(Number);
       if (!isNaN(hours) && !isNaN(minutes)) {
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
@@ -318,8 +321,9 @@ export const sortAllDaijeWithActivePriority = (daije, lectures) => {
     const hasActiveLecture = uniqueLectures.some(lecture => {
       const lectureDateTime = new Date(lecture.date);
       
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
         lectureDateTime.setHours(12, 0, 0, 0);

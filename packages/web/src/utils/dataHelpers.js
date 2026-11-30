@@ -219,8 +219,9 @@ export const sortLecturesByTimeProximity = (lectures) => {
       const lectureDateTime = new Date(lecture.date);
       
       // If lecture has time, parse and add it to the date
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
         // Bez satnice: ostaje aktuelno do kraja dana
@@ -456,8 +457,9 @@ export const sortOrganizationsByLectureProximity = (organizations, lectures) => 
       uniqueLectures.forEach(lecture => {
         const lectureDateTime = new Date(lecture.date);
         
-        if (lecture.time) {
-          const [hours, minutes] = lecture.time.split(':').map(Number);
+        const startTime = getStartTime(lecture);
+        if (startTime) {
+          const [hours, minutes] = startTime.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
           lectureDateTime.setHours(23, 59, 59, 999);
@@ -566,8 +568,9 @@ export const sortDaijeByLectureProximity = (daije, lectures) => {
       uniqueLectures.forEach(lecture => {
         const lectureDateTime = new Date(lecture.date);
         
-        if (lecture.time) {
-          const [hours, minutes] = lecture.time.split(':').map(Number);
+        const startTime = getStartTime(lecture);
+        if (startTime) {
+          const [hours, minutes] = startTime.split(':').map(Number);
           lectureDateTime.setHours(hours, minutes, 0, 0);
         } else {
           lectureDateTime.setHours(23, 59, 59, 999);
@@ -665,8 +668,9 @@ export const sortAllDaijeWithActivePriority = (daije, lectures) => {
     const hasActiveLecture = uniqueLectures.some(lecture => {
       const lectureDateTime = new Date(lecture.date);
       
-      if (lecture.time) {
-        const [hours, minutes] = lecture.time.split(':').map(Number);
+      const startTime = getStartTime(lecture);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':').map(Number);
         lectureDateTime.setHours(hours, minutes, 0, 0);
       } else {
         lectureDateTime.setHours(23, 59, 59, 999);
@@ -731,6 +735,17 @@ export const formatLectureTime = (lecture) => {
 };
 
 /**
+ * Početak predavanja "HH:MM": satnica, inače 30 min nakon vremena namaza. Prazno ako se ne zna.
+ */
+export const getStartTime = (lecture) => {
+  if (lecture?.time) return lecture.time;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(lecture?.prayerTime || '');
+  if (!match) return '';
+  const total = Number(match[1]) * 60 + Number(match[2]) + 30;
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/**
  * Calculates the precise status of a lecture based on current time
  * @param {Object} lecture - Lecture object with date, time, and optional duration
  * @returns {Object} - Object with status, timeInfo, and additional metadata
@@ -759,11 +774,12 @@ export const calculateLectureStatus = (lecture) => {
   const lectureDate = new Date(lecture.date);
   
   // Bez satnice se ne zna ni početak ni kraj: gleda se samo dan
-  if (!lecture.time) return calculateDayStatus(lectureDate, now);
+  const startTime = getStartTime(lecture);
+  if (!startTime) return calculateDayStatus(lectureDate, now);
 
   let hours = 12;
   let minutes = 0;
-  const timeParts = lecture.time.split(':');
+  const timeParts = startTime.split(':');
   hours = parseInt(timeParts[0]) || 12;
   minutes = parseInt(timeParts[1]) || 0;
   
@@ -795,7 +811,7 @@ export const calculateLectureStatus = (lecture) => {
     };
   } else if (timeToEnd > 0) {
     // Currently active - "U toku"
-    const timeInfo = formatTimeUntilEnd(timeToEnd);
+    const timeInfo = 'U toku';
     return {
       status: 'active',
       timeInfo,
@@ -856,22 +872,6 @@ export const formatTimeUntilStart = (milliseconds) => {
   // If lecture is 2+ days away
   else {
     return `za ${daysDiff} dana`;
-  }
-};
-
-/**
- * Formats time until lecture ends (for active lectures)
- * @param {number} milliseconds - Time in milliseconds until end
- * @returns {string} - Formatted time string
- */
-export const formatTimeUntilEnd = (milliseconds) => {
-  const totalHours = milliseconds / (1000 * 60 * 60);
-  const hours = Math.ceil(totalHours); // Round up hours
-  
-  if (totalHours >= 1) {
-    return `Završava za ${hours}h`;
-  } else {
-    return 'Završava sada';
   }
 };
 

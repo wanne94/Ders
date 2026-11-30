@@ -70,3 +70,34 @@ describe('formatLectureTime', () => {
     expect(formatLectureTime({})).toBe('');
   });
 });
+
+describe('predavanje poslije namaza: počinje 30 min nakon namaza i traje 1h', () => {
+  const afterPrayer = { date: new Date(2026, 5, 10), time: '', prayerTime: '17:42' };
+  const statusAt = (h, m) => {
+    jest.setSystemTime(at(h, m));
+    return calculateLectureStatus(afterPrayer);
+  };
+
+  test('prije 18:12 još nije počelo', () => {
+    expect(statusAt(18, 11).status).toBe('upcoming');
+  });
+
+  test('od 18:12 do 19:12 piše "U toku"', () => {
+    expect(statusAt(18, 13)).toMatchObject({ status: 'active', badgeText: 'U toku' });
+    expect(statusAt(19, 11)).toMatchObject({ status: 'active', badgeText: 'U toku' });
+  });
+
+  test('poslije 19:12 je prošlo', () => {
+    expect(statusAt(19, 13).status).toBe('past');
+  });
+
+  test('i predavanje sa satnicom piše "U toku" dok traje', () => {
+    expect(calculateLectureStatus(lecture('11:30')).badgeText).toBe('U toku');
+  });
+
+  test('sortiranje: nakon kraja više nije među budućim', () => {
+    jest.setSystemTime(at(20, 0));
+    const [first] = sortLecturesByTimeProximity([afterPrayer]);
+    expect(first.isFuture).toBe(false);
+  });
+});
