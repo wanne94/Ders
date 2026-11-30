@@ -18,6 +18,12 @@ const nameKey = (s) => String(s || '').toLowerCase().replace(/đ/g, 'd')
   .normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').sort().join(' ');
 
+// Sve riječi jednog imena nalaze se u drugom
+function wordsContained(a, b) {
+  const [short, long] = [a, b].map((s) => nameKey(s).split(' ')).sort((x, y) => x.length - y.length);
+  return Boolean(short[0]) && short.every((word) => long.includes(word));
+}
+
 const isEmpty = (v) => ['', '.'].includes(String(v ?? '').trim());
 const clean = (v) => String(v ?? '').trim();
 // Vrijednosti dolaze s tuđeg sajta, a kod nas postaju linkovi
@@ -38,7 +44,10 @@ const KINDS = {
         data: { type: 'Daija', name, title, status: 'approved', biography: clean(t.biografija), shortDescription: clean(t.kratkiOpis) }
       };
     },
-    similar: (name, ours) => matchDaija(name, ours)
+    // Jedan po jedan: matchDaija vraća null kad je pogodaka više
+    similar: (name, ours) => ours.find((o) => matchDaija(name, [o])),
+    updateWarnings: () => [],
+    createWarnings: () => []
   },
   organization: {
     nameField: 'naziv',
@@ -58,9 +67,15 @@ const KINDS = {
         }
       };
     },
-    similar: () => null
+    similar: () => null,
+    updateWarnings: (t, our) => (clean(t.grad) && clean(our.city) && nameKey(t.grad) !== nameKey(our.city)
+      ? [`grad: kod nas "${clean(our.city)}", kod njih "${clean(t.grad)}"`] : []),
+    createWarnings: (name, ours) => ours.filter((o) => wordsContained(name, o.name))
+      .map((o) => `slično ime kod nas: "${clean(o.name)}"`)
   }
 };
+
+const withWarnings = (item, warnings) => (warnings.length ? { ...item, warnings } : item);
 
 function planKind(kind, theirs, ours, plan) {
   const spec = KINDS[kind];
@@ -87,7 +102,8 @@ function planKind(kind, theirs, ours, plan) {
       const data = Object.fromEntries(Object.entries(spec.fill(t)).filter(([f]) => isEmpty(our[f])));
       const newImage = isEmpty(our.image) ? imageKey : null;
       if (Object.keys(data).length || newImage) {
-        plan.update.push({ kind, id: String(our._id), name: clean(our.name), data, imageKey: newImage });
+        const item = { kind, id: String(our._id), name: clean(our.name), data, imageKey: newImage };
+        plan.update.push(withWarnings(item, spec.updateWarnings(t, our)));
       }
       continue;
     }
@@ -97,7 +113,7 @@ function planKind(kind, theirs, ours, plan) {
 
     const { data, reason } = spec.create(t, name);
     if (reason) { skip(reason); continue; }
-    plan.create.push({ kind, name, data, imageKey });
+    plan.create.push(withWarnings({ kind, name, data, imageKey }, spec.createWarnings(name, ours)));
   }
 }
 
@@ -139,7 +155,11 @@ async function applyItem(item, isNew, fetchImage, result) {
       const doc = await Model.create({ image: '', ...fields });
       result.created.push({ kind: item.kind, id: String(doc._id), name: item.name, image: doc.image });
     } else {
-      await Model.updateOne({ _id: item.id }, { $set: { ...fields, updatedAt: new Date() } }, { runValidators: true });
+      // Upis prolazi samo ako se ta polja nisu promijenila od čitanja (skidanje slike traje)
+      const unchanged = Object.fromEntries(Object.keys(fields).map((f) => [f, current[f] ?? null]));
+      const { matchedCount } = await Model.updateOne(
+        { _id: item.id, ...unchanged }, { $set: { ...fields, updatedAt: new Date() } }, { runValidators: true });
+      if (!matchedCount) throw new Error('zapis je promijenjen tokom uvoza, ponoviti dry-run');
       result.updated.push({ kind: item.kind, id: item.id, name: item.name, fields });
     }
   } catch (error) {
@@ -149,7 +169,7 @@ async function applyItem(item, isNew, fetchImage, result) {
   }
 }
 
-async function applyPlan(plan, { fetchImage }) {
+async function applyPlan(plan, { fetchImage, onProgress = () => {} }) {
   const result = { created: [], updated: [], errors: [] };
   const items = [...plan.create.map((i) => [i, true]), ...plan.update.map((i) => [i, false])];
   for (const [item, isNew] of items) {
@@ -158,6 +178,7 @@ async function applyPlan(plan, { fetchImage }) {
     } catch (error) {
       result.errors.push({ kind: item.kind, name: item.name, message: error.message });
     }
+    onProgress(result);
   }
   return result;
 }

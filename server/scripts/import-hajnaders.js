@@ -59,6 +59,7 @@ function printPlan({ create, update, skipped }) {
     console.log(`\n=== ${title} (${items.length}) ===`);
     for (const item of items) {
       console.log(`• [${item.kind}] ${item.name}${item.imageKey ? ' | slika: da' : ' | slika: ne'}`);
+      for (const warning of item.warnings || []) console.log(`    ⚠️  ${warning}`);
       for (const [field, value] of Object.entries(item.data)) if (value) console.log(`    ${field}: ${value}`);
     }
   }
@@ -79,11 +80,13 @@ async function dryRun(out) {
 async function confirm(planPath) {
   const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
   console.log(`📁 Slike: ${imagesDir()}`);
-  const result = await applyPlan(plan, { fetchImage });
-
   let resultPath = `${planPath}.result.json`;
   if (fs.existsSync(resultPath)) resultPath = `${planPath}.result-${Date.now()}.json`;
-  fs.writeFileSync(resultPath, JSON.stringify(result, null, 2));
+
+  // Trag se snima nakon svake stavke, da ostane i kad se proces prekine (npr. pukne SSH)
+  const save = (result) => fs.writeFileSync(resultPath, JSON.stringify(result, null, 2));
+  save({ created: [], updated: [], errors: [] }); // pada prije ijednog upisa ako se trag ne može snimiti
+  const result = await applyPlan(plan, { fetchImage, onProgress: save });
 
   result.errors.forEach((e) => console.error(`❌ [${e.kind}] ${e.name}: ${e.message}`));
   console.log(`\nUkupno: created ${result.created.length}, updated ${result.updated.length}, errors ${result.errors.length}`);

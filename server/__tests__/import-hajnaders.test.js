@@ -86,6 +86,24 @@ test('nepoznat tip organizatora i prazno ime se preskaču', () => {
   expect(p.skipped).toHaveLength(2);
 });
 
+test('dopuna udruženja upozorava kad se grad razlikuje', () => {
+  const p = plan({ organizations: [org({ naziv: 'Centar', grad: 'Ilidža', telegram: 'https://t.me/c' })] },
+    { organizations: [{ _id: '1', name: 'Centar', city: 'Rakovica' }] });
+  expect(p.update[0].warnings).toEqual(['grad: kod nas "Rakovica", kod njih "Ilidža"']);
+});
+
+test('novo udruženje upozorava na naše sa sličnim imenom', () => {
+  const p = plan({ organizations: [org({ naziv: 'Pozitiva Tešanj' })] }, { organizations: [{ _id: '1', name: 'Pozitiva' }] });
+  expect(p.create[0].warnings).toEqual(['slično ime kod nas: "Pozitiva"']);
+});
+
+test('daija slična na dva naša zapisa se ne uvozi', () => {
+  const p = plan({ daije: [dj({ ime: 'Mersed Suljkanvić' })] },
+    { daije: [{ _id: '1', name: 'Mersed Suljkanović' }, { _id: '2', name: 'Mersed Suljkanvići' }] });
+  expect(p.create).toHaveLength(0);
+  expect(p.skipped[0].reason).toMatch(/slično/);
+});
+
 describe('applyPlan', () => {
   beforeAll(db.connect);
   afterEach(db.clear);
@@ -159,5 +177,28 @@ describe('applyPlan', () => {
     const result = await run({ update: [updateOrg(new mongoose.Types.ObjectId(), { telegram: 'https://t.me/x' })] });
     expect(await Organization.countDocuments()).toBe(0);
     expect(result.errors).toHaveLength(1);
+  });
+
+  test('trag se predaje nakon svake stavke, prije obrade sljedeće', async () => {
+    const snapshots = [];
+    await applyPlan({ create: [createOrg('Prvo'), createOrg('Drugo')], update: [], skipped: [] },
+      { fetchImage: image(), onProgress: (r) => snapshots.push(r.created.map((c) => c.name)) });
+    expect(snapshots).toEqual([['Prvo'], ['Prvo', 'Drugo']]);
+  });
+
+  test('ne prepisuje vrijednost upisanu dok se slika skida', async () => {
+    const { _id } = await Organization.create({ name: 'Amber' });
+    const filePath = path.join(os.tmpdir(), `ders-import-race-${process.pid}.webp`);
+    fs.writeFileSync(filePath, 'x');
+    const fetchImage = jest.fn(async () => {
+      await Organization.updateOne({ _id }, { $set: { image: '/uploads/images/admin.webp', facebook: 'https://facebook.com/admin' } });
+      return { path: IMG, filePath };
+    });
+    const result = await run({ update: [updateOrg(_id, { facebook: 'https://facebook.com/njihov' }, 'organizatori/a.webp')] }, fetchImage);
+    const saved = await Organization.findById(_id);
+    expect([saved.image, saved.facebook]).toEqual(['/uploads/images/admin.webp', 'https://facebook.com/admin']);
+    expect(result.updated).toHaveLength(0);
+    expect(result.errors).toHaveLength(1);
+    expect(fs.existsSync(filePath)).toBe(false);
   });
 });
