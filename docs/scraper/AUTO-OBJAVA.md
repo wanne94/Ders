@@ -23,7 +23,7 @@ Sve izvan repoa je u `/var/lib/ders-scraper/`:
 |---|---|
 | `.env` | samo `ANTHROPIC_API_KEY` (`chmod 600`). Druge varijable ne dodavati: nadjačale bi `.env.production` pri upisu |
 | `fb/`, `tg/` | rezultati dohvata i `summary.log` |
-| `state/state.json` | obrađene objave (ne brisati; ako nestane, pokrenuti `--init`) |
+| `state/state.json` | obrađene objave (ne brisati; vidi „Ako nestane stanje“) |
 | `fetch.log`, `cron.log` | log dohvata i log objave |
 
 - **Zaustavljanje objave:** `touch /var/lib/ders-scraper/state/STOP`, ili obrisati cron red `ders-scraper-publish`. Za gašenje dohvata obrisati redove `ders-scraper-fetch`.
@@ -33,14 +33,20 @@ Sve izvan repoa je u `/var/lib/ders-scraper/`:
 AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/lib/ders-scraper/.env node server/scripts/auto-publish.js
 ```
 
+- **Ako nestane stanje:** bez `state/state.json` objava staje s porukom „Prvo pokreni --init“. `--init` označi sve dosad dohvaćeno kao obrađeno, i ono što još nije objavljeno. Uvijek s punim prefiksom, inače stanje završi unutar repoa:
+
+```bash
+AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/lib/ders-scraper/.env node server/scripts/auto-publish.js --init
+```
+
 - Chromium za FB dohvat: `npx playwright install chromium` (ponoviti ako se nadogradi `@playwright/test`).
-- Root crontab (`<node>` je `command -v node` na serveru). Mijenjati samo redove s oznakom `ders-scraper-*`:
+- Root crontab. Mijenjati samo redove s oznakom `ders-scraper-*`:
 
 ```cron
-0 10,15 * * * cd /var/www/ders && PATH=<node-bin>:/usr/bin:/bin /usr/bin/flock -n /tmp/ders-scraper-fetch.lock /bin/sh -c 'timeout 10m nice sh server/scripts/cron/tg.sh --out=/var/lib/ders-scraper/tg; timeout 25m nice sh server/scripts/cron/fb.sh --out=/var/lib/ders-scraper/fb' >> /var/lib/ders-scraper/fetch.log 2>&1 # ders-scraper-fetch
-30 22 * * * <ista komanda kao iznad> # ders-scraper-fetch
-35 10,15 * * * cd /var/www/ders && AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/lib/ders-scraper/.env /usr/bin/flock -n /tmp/ders-scraper-publish.lock /usr/bin/timeout 20m <node> server/scripts/auto-publish.js --confirm >> /var/lib/ders-scraper/cron.log 2>&1 # ders-scraper-publish
-5 23 * * * <ista komanda kao iznad> # ders-scraper-publish
+0 10,15 * * * cd /var/www/ders && PATH=/usr/bin:/bin /usr/bin/flock -n /tmp/ders-scraper-fetch.lock /bin/sh -c 'timeout 10m nice sh server/scripts/cron/tg.sh --out=/var/lib/ders-scraper/tg; timeout 25m nice sh server/scripts/cron/fb.sh --out=/var/lib/ders-scraper/fb' >> /var/lib/ders-scraper/fetch.log 2>&1 # ders-scraper-fetch
+30 22 * * * cd /var/www/ders && PATH=/usr/bin:/bin /usr/bin/flock -n /tmp/ders-scraper-fetch.lock /bin/sh -c 'timeout 10m nice sh server/scripts/cron/tg.sh --out=/var/lib/ders-scraper/tg; timeout 25m nice sh server/scripts/cron/fb.sh --out=/var/lib/ders-scraper/fb' >> /var/lib/ders-scraper/fetch.log 2>&1 # ders-scraper-fetch
+35 10,15 * * * cd /var/www/ders && PATH=/usr/bin:/bin AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/lib/ders-scraper/.env /usr/bin/flock -n /tmp/ders-scraper-publish.lock /usr/bin/timeout 20m /usr/bin/node server/scripts/auto-publish.js --confirm >> /var/lib/ders-scraper/cron.log 2>&1 # ders-scraper-publish
+5 23 * * * cd /var/www/ders && PATH=/usr/bin:/bin AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/lib/ders-scraper/.env /usr/bin/flock -n /tmp/ders-scraper-publish.lock /usr/bin/timeout 20m /usr/bin/node server/scripts/auto-publish.js --confirm >> /var/lib/ders-scraper/cron.log 2>&1 # ders-scraper-publish
 0 4 * * * find /var/lib/ders-scraper/fb /var/lib/ders-scraper/tg -name 'run-*.json' -mtime +7 -delete # ders-scraper-cleanup
 ```
 

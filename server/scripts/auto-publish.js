@@ -49,7 +49,14 @@ function readRuns(folder, field) {
   const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => /^run-.*\.json$/.test(f)).sort() : [];
   return {
     [field]: files.flatMap((f) => {
-      const data = JSON.parse(fs.readFileSync(path.join(folder, f), 'utf8'));
+      let data;
+      try {
+        data = JSON.parse(fs.readFileSync(path.join(folder, f), 'utf8'));
+      } catch (error) {
+        // Prekinut dohvat ostavi skraćen fajl; ne smije zaustaviti objavu iz ostalih
+        console.warn(`Preskačem oštećen ${path.join(folder, f)}: ${error.message}`);
+        return [];
+      }
       return data.finishedAt ? data[field] : [];
     })
   };
@@ -136,4 +143,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, settings };
+module.exports = { parseArgs, settings, readRuns };

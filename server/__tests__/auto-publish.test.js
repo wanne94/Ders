@@ -1,5 +1,7 @@
 const path = require('path');
-const { settings } = require('../scripts/auto-publish');
+const fs = require('fs');
+const os = require('os');
+const { settings, readRuns } = require('../scripts/auto-publish');
 const { decide, findOrg } = require('../services/autoPublish/decide');
 const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
 const { run } = require('../services/autoPublish/run');
@@ -217,5 +219,21 @@ describe('settings', () => {
       stateDir: '/var/lib/x/state',
       transport: ['sh', ['-c', cmd]]
     });
+  });
+});
+
+describe('readRuns', () => {
+  test('oštećen run fajl se preskače uz upozorenje, ostali se čitaju', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ders-runs-'));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      fs.writeFileSync(path.join(dir, 'run-1.json'), '{"finishedAt":"x","pages":[');
+      fs.writeFileSync(path.join(dir, 'run-2.json'), JSON.stringify({ finishedAt: 'x', pages: ['a'] }));
+      expect(readRuns(dir, 'pages')).toEqual({ pages: ['a'] });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('run-1.json'));
+    } finally {
+      warn.mockRestore();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
