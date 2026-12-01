@@ -4,7 +4,7 @@ Preuzeto 2026-11-30 s `https://hajnaders.ba/api/organizatori` (stranica https://
 
 **Samo popis.** Scraper ga ne koristi. Linkovi nisu otvarani ni provjereni, a dozvola za dohvat nije potvrđena.
 
-Organizatora: 39. Facebook: 30, Telegram: 17, Instagram: 4, web: 1. Bez ijednog linka: 0.
+Organizatora: 39. Facebook: 30, Telegram: 18, Instagram: 4, web: 1. Bez ijednog linka: 0.
 
 | Organizator | Grad | Facebook | Telegram | Instagram | Web |
 |---|---|---|---|---|---|
@@ -24,7 +24,7 @@ Organizatora: 39. Facebook: 30, Telegram: 17, Instagram: 4, web: 1. Bez ijednog 
 | Udruženje MISK Ilijaš | Ilijaš | — | <https://t.me/Ehlenbikum> | — | — |
 | Sultan | Jajce | — | <https://t.me/sultanjajce> | — | — |
 | Amber | Kakanj | <https://www.facebook.com/Ambre.Kakanj> | — | — | — |
-| O.U. Murabitun | Kakanj | <https://www.facebook.com/murabitun.zenica/> | — | — | <https://www.youtube.com/OUMurabitun> |
+| O.U. Murabitun | Kakanj | <https://www.facebook.com/murabitun.zenica/> | <https://t.me/oumurabitun> | — | <https://www.youtube.com/OUMurabitun> |
 | Elif | Kalesija | <https://www.facebook.com/ElifKalesija> | — | — | — |
 | OU Palma | Kladanj | — | <https://t.me/oupalma> | — | — |
 | Zora | Lukavac | <https://www.facebook.com/ug.zora.lukavac> | — | — | — |
