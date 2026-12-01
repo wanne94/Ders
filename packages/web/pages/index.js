@@ -67,7 +67,7 @@ const HeroSection = () => {
 
             {/* App Store Button */}
             <a
-              href="https://apps.apple.com/id/app/ders-ba/id6748257017"
+              href="https://apps.apple.com/app/ders-ba/id6748257017"
               target="_blank"
               rel="noopener noreferrer"
               className="flex flex-col items-center transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl"

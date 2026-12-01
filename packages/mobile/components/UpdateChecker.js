@@ -104,7 +104,8 @@ const UpdateChecker = () => {
   const getStoreUrl = () => {
     const packageName = 'com.daije.mobile'; // Your actual package name
     if (Platform.OS === 'ios') {
-      return `https://apps.apple.com/app/id${packageName}`;
+      // App Store koristi brojčani Apple ID aplikacije, ne bundle ID
+      return 'https://apps.apple.com/app/id6748257017';
     } else {
       return `https://play.google.com/store/apps/details?id=${packageName}`;
     }

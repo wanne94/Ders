@@ -26,6 +26,8 @@ export default {
       supportsTablet: true,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        CFBundleDevelopmentRegion: "bs",
+        CFBundleLocalizations: ["bs"],
         NSCameraUsageDescription:
           "Ders koristi kameru da fotografišete slike profila daija, organizacija i predavanja. Na primjer, možete direktno fotografisati sliku umjesto da je birate iz galerije.",
         NSPhotoLibraryUsageDescription:
