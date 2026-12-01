@@ -1,6 +1,22 @@
 # Automatska objava predavanja
 
-Uključeno 2026-11-30 s lokalnog računara. Od 2026-12-01 radi na VPS-u (`76.13.133.55`, vrijeme Europe/Sarajevo).
+Uključeno 2026-11-30. **Radi s lokalnog računara.** Prelazak na VPS 2026-12-01 je pripremljen, ali nije uključen.
+
+## Lokalno (aktivno)
+
+| Vrijeme | Šta se dešava |
+|---|---|
+| 08:00, 20:00 | FB i TG dohvat ([PROBNI-TEST.md](PROBNI-TEST.md)) |
+| 08:35, 20:35 | `server/scripts/auto-publish.js --confirm` |
+
+- Log: `server/scripts/auto-publish-state/cron.log`. Stanje: `state.json` u istom folderu (ne brisati; ako nestane, pokrenuti `--init`).
+- **Zaustavljanje:** `touch server/scripts/auto-publish-state/STOP`, ili obrisati cron red `ders-auto-publish`.
+- Dry-run: `node server/scripts/auto-publish.js` (ne upisuje, ali Claude API se naplaćuje).
+- Ključ `ANTHROPIC_API_KEY` je u `server/.env.development`. Lokalni upis ide preko SSH.
+
+```cron
+35 8,20 * * * cd <repo> && /usr/bin/flock -n /tmp/ders-auto-publish.lock /usr/bin/timeout 20m <node> server/scripts/auto-publish.js --confirm >> server/scripts/auto-publish-state/cron.log 2>&1 # ders-auto-publish
+```
 
 ## Pravila rada
 
@@ -9,7 +25,13 @@ Uključeno 2026-11-30 s lokalnog računara. Od 2026-12-01 radi na VPS-u (`76.13.
 - Telegram kandidati u adminu nose oznaku "FB objava" (model na produkciji nema TG izvor); link vodi na `t.me`.
 - Troši `ANTHROPIC_API_KEY`, po jedan poziv za svaku novu objavu.
 
-## VPS
+## VPS (pripremljeno, nije uključeno)
+
+**Zašto nije:** ručni test 2026-12-01 na VPS-u (`76.13.133.55`): TG 17/17 (289 objava), a FB objave samo na 13/31 stranica (ukupno 16), uz `blocked: false`. Lokalni run istog dana: 31/31 (285 objava). Vjerovatan uzrok je da FB ograničava prikaz IP adresi data centra (nije potvrđeno). `blocked: false` zato ne znači da je dohvat ispravan.
+
+Na serveru postoje `/var/lib/ders-scraper/` (s `.env`), Chromium i njegovih 25 apt biblioteka. **Cron redovi `ders-scraper-*` nisu dodani.** Prije uključivanja: riješiti FB, kopirati lokalni `state.json` u `/var/lib/ders-scraper/state/` i ugasiti lokalni cron.
+
+Planirani raspored (vrijeme Europe/Sarajevo):
 
 | Vrijeme | Šta se dešava |
 |---|---|
@@ -49,7 +71,3 @@ AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/l
 5 23 * * * cd /var/www/ders && PATH=/usr/bin:/bin AUTO_PUBLISH_LOCAL=1 SCRAPER_DATA_DIR=/var/lib/ders-scraper DERS_ENV_FILE=/var/lib/ders-scraper/.env /usr/bin/flock -n /tmp/ders-scraper-publish.lock /usr/bin/timeout 20m /usr/bin/node server/scripts/auto-publish.js --confirm >> /var/lib/ders-scraper/cron.log 2>&1 # ders-scraper-publish
 0 4 * * * find /var/lib/ders-scraper/fb /var/lib/ders-scraper/tg -name 'run-*.json' -mtime +7 -delete # ders-scraper-cleanup
 ```
-
-## Lokalno (ugašeno 2026-12-01)
-
-Lokalni cron redovi `ders-fb-poc`, `ders-tg-poc` i `ders-auto-publish` su uklonjeni. Lokalno `auto-publish.js` bez env varijabli i dalje radi preko SSH (dry-run: `node server/scripts/auto-publish.js`). Ne pokretati lokalno s `--confirm`: lokalni `state.json` više nije ažuran.

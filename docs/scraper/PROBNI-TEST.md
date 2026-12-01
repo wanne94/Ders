@@ -55,7 +55,7 @@ Zatim `crontab -e`:
 
 Uklanjanje po završetku: `crontab -e` i obrisati red s oznakom `ders-fb-poc`.
 
-> Od 2026-12-01 dohvat radi na VPS-u, a liste izvora su u `server/scripts/cron/fb.sh` i `tg.sh` ([AUTO-OBJAVA.md](AUTO-OBJAVA.md)). Lokalni cron i skripte `cron-*.sh` opisani ispod više se ne koriste.
+> Lokalni cron i dalje koristi skripte `cron-*.sh` opisane ispod. Za VPS (još nije uključen, vidi [AUTO-OBJAVA.md](AUTO-OBJAVA.md)) iste liste su u `server/scripts/cron/fb.sh` i `tg.sh`. Izmjene izvora unijeti na oba mjesta.
 
 ## Izmjena 2026-11-30: sve FB stranice
 
