@@ -232,6 +232,7 @@ const ElementPage = ({ type }) => {
             searchableFields.push(
               item.title,
               item.speaker,
+              item.daijaName,
               item.organization,
               item.city,
               item.address,

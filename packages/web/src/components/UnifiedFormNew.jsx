@@ -169,7 +169,7 @@ const UnifiedFormNew = ({
           time: data.time || '',
           address: data.address || '',
           city: data.city || '',
-          speaker: isCustomSpeaker ? (data.speaker || '') : '',
+          speaker: isCustomSpeaker ? (data.speaker || data.daijaName || '') : '',
           daijaId: !isCustomSpeaker && data.daija ? data.daija._id : '',
           organization: isCustomOrg ? (data.organization || '') : '',
           organizationId: !isCustomOrg && data.organizationId ? 

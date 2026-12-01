@@ -38,7 +38,7 @@ const UniversalPage = ({
 
     const normalized = lectures.map(lecture => ({
       ...lecture,
-      type: lecture.type || 'predavanje'
+      type: lecture.type || 'lecture'
     }));
 
     return sortLecturesByStatus(normalized);
@@ -63,7 +63,7 @@ const UniversalPage = ({
       }
 
       return lectureDataset.some(lecture => {
-        if (!lecture || lecture.status !== 'approved' || !lecture.organization) {
+        if (!lecture || !lecture.organization) {
           return false;
         }
 
@@ -83,7 +83,7 @@ const UniversalPage = ({
           title: 'Dersovi',
           subtitle: 'Svi dostupni dersovi',
           dataset: lectureDataset,
-          itemType: 'predavanje',
+          itemType: 'lecture',
           cardConfig: {
             titleKey: 'title',
             subtitleKey: 'speaker',
@@ -129,7 +129,7 @@ const UniversalPage = ({
           title: 'Sadržaj',
           subtitle: 'Sav sadržaj',
           dataset: lectureDataset,
-          itemType: 'predavanje',
+          itemType: 'lecture',
           cardConfig: {
             titleKey: 'title',
             subtitleKey: 'type',
@@ -170,7 +170,7 @@ const UniversalPage = ({
     if (!item) return;
 
     if (onProfileOpen) {
-      let profileType = 'predavanje';
+      let profileType = 'lecture';
       if (type === 'speakers') profileType = 'daija';
       if (type === 'organizations') profileType = 'organization';
       onProfileOpen(item, profileType);

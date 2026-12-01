@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { getImageUrl, getDefaultDaijaImage, getDefaultLectureImage, getDefaultOrganizationImage } from '../utils/imageUtils';
 import { formatDaijaTitle, getDaijaTitleLabel } from '../utils';
 import { calculateLectureStatus, getStatusBadgeColors } from '../utils/lectureStatusHelpers';
+import { getLecturerName, getOrganizerName } from '../utils/lectureHelpers';
+import { formatLectureTime } from '@ders-ba/shared/utils/lectureHelpers';
 // import { COLORS, TYPOGRAPHY, SPACING } from '../theme';
 
 const { width } = Dimensions.get('window');
@@ -89,7 +91,7 @@ const UniverzalCard = ({ data, onPress, style, isFollowing = false }) => {
   
   // Calculate status for lectures - only once on mount
   useEffect(() => {
-    const shouldCalculateStatus = data && (data.type?.toLowerCase() === 'predavanje' || (data.title && (data.speaker || data.daija)));
+    const shouldCalculateStatus = data && (['predavanje', 'lecture'].includes(data.type?.toLowerCase()) || (data.title && data.date));
     
     if (shouldCalculateStatus) {
       const calculatedStatus = data.statusInfo || calculateLectureStatus(data);
@@ -137,6 +139,35 @@ const UniverzalCard = ({ data, onPress, style, isFollowing = false }) => {
     return `${format(date, 'd.M.yyyy.')} (${format(date, 'EEEE', { locale: bs }).charAt(0).toUpperCase() + format(date, 'EEEE', { locale: bs }).slice(1)})`;
   };
 
+  const getLectureDisplayData = () => {
+    // Check if lecture is cancelled
+    const isCancelled = data.isCancelled || data.status === 'cancelled';
+    const lecturer = getLecturerName(data);
+    const organizer = getOrganizerName(data);
+    const time = formatLectureTime(data);
+
+    return {
+      type: 'lecture',
+      title: data.title?.toUpperCase() || '',
+      statusInfo,
+      isCancelled,
+      items: [
+        // Handle multiple daijas
+        data.daijaIds && data.daijaIds.length > 1
+          ? { icon: "Person", text: `${data.daijaIds.length} Predavača` }
+          : lecturer && { icon: "Person", text: lecturer },
+        organizer && { icon: 'Business', text: organizer },
+        // Show date/time for all lectures including seminars
+        data.isSeminar && data.date && data.endDate
+          ? { icon: 'Calendar', text: `${formatDateWithDay(data.date)} - ${formatDateWithDay(data.endDate)}` }
+          : data.date && { icon: 'Calendar', text: formatDateWithDay(data.date) },
+        !data.isSeminar && time && { icon: 'Time', text: time },
+        data.address && { icon: 'LocationOn', text: data.address },
+        data.city && { icon: 'LocationCity', text: data.city },
+      ].filter(Boolean)
+    };
+  };
+
   // Determine data type and extract appropriate fields
   const getDisplayData = () => {
     // Use the explicit type field if available
@@ -144,29 +175,8 @@ const UniverzalCard = ({ data, onPress, style, isFollowing = false }) => {
     
     switch (entityType) {
       case 'predavanje':
-        // Check if lecture is cancelled
-        const isCancelled = data.isCancelled || data.status === 'cancelled';
-        
-        return {
-          type: 'lecture',
-          title: data.title?.toUpperCase() || '',
-          statusInfo,
-          isCancelled,
-          items: [
-            // Handle multiple daijas
-            data.daijaIds && data.daijaIds.length > 1 
-              ? { icon: "Person", text: `${data.daijaIds.length} Predavača` }
-              : { icon: "Person", text: data.daija && typeof data.daija === "object" ? formatDaijaTitle(data.daija.name, data.daija.title) : data.speaker },
-            data.organization && { icon: 'Business', text: data.organization },
-            // Show date/time for all lectures including seminars
-            data.isSeminar && data.date && data.endDate 
-              ? { icon: 'Calendar', text: `${formatDateWithDay(data.date)} - ${formatDateWithDay(data.endDate)}` }
-              : data.date && { icon: 'Calendar', text: formatDateWithDay(data.date) },
-            !data.isSeminar && data.time && { icon: 'Time', text: data.time },
-            data.address && { icon: 'LocationOn', text: data.address },
-            data.city && { icon: 'LocationCity', text: data.city },
-          ].filter(Boolean)
-        };
+      case 'lecture':
+        return getLectureDisplayData();
       
       case 'daija':
         return {
@@ -191,29 +201,8 @@ const UniverzalCard = ({ data, onPress, style, isFollowing = false }) => {
       
       default:
         // Fallback for unknown types or when type field is not available
-        if (data.title && (data.speaker || data.daija)) {
-          // Check if lecture is cancelled
-          const isCancelled = data.isCancelled || data.status === 'cancelled';
-          
-          return {
-            type: 'lecture',
-            title: data.title?.toUpperCase() || '',
-            statusInfo,
-            isCancelled,
-            items: [
-              // Handle multiple daijas
-              data.daijaIds && data.daijaIds.length > 1 
-                ? { icon: "Person", text: `${data.daijaIds.length} Predavača` }
-                : { icon: "Person", text: data.daija && typeof data.daija === "object" ? formatDaijaTitle(data.daija.name, data.daija.title) : data.speaker },
-              data.organization && { icon: 'Business', text: data.organization },
-              data.isSeminar && data.date && data.endDate 
-                ? { icon: 'Calendar', text: `${formatDateWithDay(data.date)} - ${formatDateWithDay(data.endDate)}` }
-                : data.date && { icon: 'Calendar', text: formatDateWithDay(data.date) },
-              !data.isSeminar && data.time && { icon: 'Time', text: data.time },
-              data.address && { icon: 'LocationOn', text: data.address },
-              data.city && { icon: 'LocationCity', text: data.city },
-            ].filter(Boolean)
-          };
+        if (data.title && data.date) {
+          return getLectureDisplayData();
         }
         
         if ((data.title && data.name) || (data.name && data.title)) {
@@ -662,7 +651,7 @@ export default memo(UniverzalCard, (prevProps, nextProps) => {
   if (!prevData && !nextData) return true;
   if (!prevData || !nextData) return false;
   
-  const criticalFields = ['_id', 'id', 'title', 'status', 'date', 'time', 'isCancelled', 'type'];
+  const criticalFields = ['_id', 'id', 'title', 'status', 'date', 'time', 'daijaName', 'prayerTime', 'isCancelled', 'type'];
   
   return criticalFields.every(field => 
     prevData[field] === nextData[field]

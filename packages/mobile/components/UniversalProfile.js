@@ -25,6 +25,9 @@ import { isAuthenticated as checkIsAuthenticated } from '../utils/authHelpers';
 import CancellationReportButton from './CancellationReportButton';
 import UniverzalCard from './UniverzalCard';
 import { sortLecturesByTime } from '../utils/sortingUtils';
+import { getLecturerName, getOrganizerName, getOrganizationId } from '../utils/lectureHelpers';
+import { getStartTime } from '../utils/lectureStatusHelpers';
+import { formatLectureTime } from '@ders-ba/shared/utils/lectureHelpers';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -124,12 +127,12 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
         const response = await predavanjaService.getAllPredavanja();
         const allLectures = Array.isArray(response) ? response : (response.lectures || response.data || []);
         
-        // Filter out the current lecture and only keep approved lectures
+        // Filter out the current lecture
         const otherLectures = allLectures
-          .filter(lecture => lecture._id !== profile._id && lecture.status === 'approved')
+          .filter(lecture => lecture._id !== profile._id)
           .map(lecture => ({
             ...lecture,
-            type: 'predavanje'
+            type: 'lecture'
           }));
         
         // Sort lectures by time (upcoming first, then recent past)
@@ -171,7 +174,7 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
         // Add type to each lecture
         const lecturesWithType = lecturesArray.map(lecture => ({
           ...lecture,
-          type: 'predavanje'
+          type: 'lecture'
         }));
         
         // Sort lectures by time (upcoming first, then recent past)
@@ -246,8 +249,9 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
 
       // Parse date and time
       const eventDate = new Date(profile.date);
-      if (profile.time) {
-        const [hours, minutes] = profile.time.split(':');
+      const startTime = getStartTime(profile);
+      if (startTime) {
+        const [hours, minutes] = startTime.split(':');
         eventDate.setHours(parseInt(hours), parseInt(minutes), 0, 0);
       }
       
@@ -260,19 +264,30 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
         startDate: eventDate,
         endDate: endDate,
         location: [profile.address, profile.city].filter(Boolean).join(', '),
-        notes: `Predavač: ${profile.speaker}\n${profile.description || ''}`,
+        notes: [getLecturerName(profile) && `Predavač: ${getLecturerName(profile)}`, formatLectureTime(profile), profile.description]
+          .filter(Boolean).join('\n'),
         calendarId: defaultCalendar.id,
       };
 
       await Calendar.createEventAsync(defaultCalendar.id, eventDetails);
       
       Alert.alert('Uspjeh', 'Događaj je dodat u kalendar!');
-    } catch (_error) {
+    } catch (error) {
       console.error('Error adding to calendar:', error);
       Alert.alert('Greška', 'Nije moguće dodati događaj u kalendar.');
     }
   };
 
+
+  // Predavanje nosi samo ime profila, pa se prije otvaranja dohvata cijeli
+  const openLinkedProfile = async (fetchById, linkedId, profileType) => {
+    try {
+      onProfileOpen(await fetchById(linkedId), profileType);
+    } catch (error) {
+      console.error('Error opening linked profile:', error);
+      Alert.alert('Greška', 'Nije moguće otvoriti profil.');
+    }
+  };
 
   const handleImageLoad = () => {
     setImageLoading(false);
@@ -521,29 +536,37 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
             </View>
           )}
 
-          {type === 'lecture' && profile.time && (
+          {type === 'lecture' && formatLectureTime(profile) !== '' && (
             <View style={styles.metaItem}>
               <Ionicons name="time" size={16} color="white" />
-              <Text style={styles.metaText}>{profile.time}</Text>
+              <Text style={styles.metaText}>{formatLectureTime(profile)}</Text>
             </View>
           )}
 
-          {type === 'lecture' && (profile.speaker || profile.daijaIds) && (
-            <View style={styles.metaItem}>
+          {type === 'lecture' && (profile.daijaIds?.length > 1 || getLecturerName(profile) !== '') && (
+            <TouchableOpacity
+              style={styles.metaItem}
+              disabled={!profile.daija?._id || !onProfileOpen}
+              onPress={() => openLinkedProfile(daijeService.getDaijaById, profile.daija._id, 'daija')}
+            >
               <Ionicons name="person" size={16} color="white" />
-              <Text style={styles.metaText}>
+              <Text style={[styles.metaText, profile.daija?._id && styles.metaLink]}>
                 {profile.daijaIds && profile.daijaIds.length > 1 
                   ? `${profile.daijaIds.length} Predavača`
-                  : profile.speaker}
+                  : getLecturerName(profile)}
               </Text>
-            </View>
+            </TouchableOpacity>
           )}
 
-          {type === 'lecture' && profile.organization && (
-            <View style={styles.metaItem}>
+          {type === 'lecture' && getOrganizerName(profile) !== '' && (
+            <TouchableOpacity
+              style={styles.metaItem}
+              disabled={!getOrganizationId(profile) || !onProfileOpen}
+              onPress={() => openLinkedProfile(udruzenjaService.getUdruzenjeById, getOrganizationId(profile), 'organization')}
+            >
               <Ionicons name="business" size={16} color="white" />
-              <Text style={styles.metaText}>{profile.organization}</Text>
-            </View>
+              <Text style={[styles.metaText, getOrganizationId(profile) && styles.metaLink]}>{getOrganizerName(profile)}</Text>
+            </TouchableOpacity>
           )}
 
           {(profile.address || profile.city) && (
@@ -856,8 +879,8 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
                     <Text style={styles.inputLabel}>Predavač</Text>
                     <TextInput
                       style={styles.input}
-                      value={editForm.speaker}
-                      onChangeText={(text) => setEditForm({...editForm, speaker: text})}
+                      value={editForm.daijaName ?? editForm.speaker}
+                      onChangeText={(text) => setEditForm({...editForm, daijaName: text})}
                       placeholder="Ime predavača"
                     />
                     
@@ -1167,6 +1190,9 @@ const styles = StyleSheet.create({
     fontSize: screenWidth > 600 ? 16 : 14,
     fontWeight: '500',
     marginLeft: screenWidth > 600 ? 8 : 5,
+  },
+  metaLink: {
+    textDecorationLine: 'underline',
   },
   descriptionContainer: {
     backgroundColor: 'rgba(255, 255, 255, 0.1)',

@@ -177,7 +177,7 @@ const hasUpcomingLectures = (entity, allLectures) => {
     // Check if lecture belongs to this entity
     const belongsToEntity = 
       (entity.type === 'daija' && (lecture.daija === entity._id || lecture.daijaId === entity._id)) ||
-      (entity.type === 'organization' && (lecture.organizationId === entity._id || lecture.organization === entity._id));
+      (entity.type === 'organization' && ((lecture.organizationId?._id || lecture.organizationId) === entity._id || lecture.organization === entity._id));
     
     if (!belongsToEntity || !lecture.date) return false;
     
@@ -361,4 +361,4 @@ export const sortAllDaijeWithActivePriority = (daije, lectures) => {
   
   // Return daije with active lectures first, then those without
   return [...shuffledWithActive, ...shuffledWithoutActive];
-}; 
+}; 

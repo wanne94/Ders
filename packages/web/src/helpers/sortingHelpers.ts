@@ -197,7 +197,7 @@ export const sortOrganizationsByLectureProximity = (organizations: any[], lectur
   // Group lectures by organization in a single pass
   lectures.forEach(lecture => {
     const orgKeys = [
-      lecture.organizationId,
+      lecture.organizationId?._id || lecture.organizationId,
       lecture.organization,
       typeof lecture.organization === 'object' ? lecture.organization?._id : null
     ].filter(Boolean);

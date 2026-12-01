@@ -1,3 +1,5 @@
+import { formatLectureTime } from '@ders-ba/shared/utils/lectureHelpers';
+
 /**
  * Normalizes API response data to ensure it's always an array
  * @param {Array|Object} data - The direct data from API (already parsed JSON)
@@ -413,7 +415,7 @@ export const sortOrganizationsByLectureProximity = (organizations, lectures) => 
   // Group lectures by organization in a single pass
   lectures.forEach(lecture => {
     const orgKeys = [
-      lecture.organizationId,
+      lecture.organizationId?._id || lecture.organizationId,
       lecture.organization,
       typeof lecture.organization === 'object' ? lecture.organization?._id : null
     ].filter(Boolean);
@@ -724,15 +726,7 @@ const calculateDayStatus = (lectureDate, now) => {
   return { status: 'upcoming', timeInfo, badgeText: timeInfo, badgeColor: 'green' };
 };
 
-/**
- * Text for the lecture time: exact time, or the prayer-relative description
- */
-export const formatLectureTime = (lecture) => {
-  if (!lecture) return '';
-  if (lecture.time) return lecture.time;
-  if (!lecture.timeNote) return '';
-  return lecture.prayerTime ? `${lecture.timeNote} (${lecture.prayerTime})` : lecture.timeNote;
-};
+export { formatLectureTime };
 
 /**
  * Početak predavanja "HH:MM": satnica, inače 30 min nakon vremena namaza. Prazno ako se ne zna.

@@ -189,10 +189,10 @@ const LectureForm = ({ onBack, onSuccess, editMode = false, editData = null }) =
       time: editData.time || '',
       address: editData.address || '',
       city: editData.city || '',
-      speaker: editData.speaker || '',
+      speaker: editData.speaker || (!editData.daija && editData.daijaName) || '',
       daijaId: editData.daijaId || '',
       organization: editData.organization || '',
-      organizationId: editData.organizationId || '',
+      organizationId: editData.organizationId?._id || editData.organizationId || '',
       image: editData.image || '',
       isWeeklyLecture: editData.isWeeklyLecture || false,
       totalWeeks: editData.totalWeeks || 2,
@@ -225,7 +225,7 @@ const LectureForm = ({ onBack, onSuccess, editMode = false, editData = null }) =
     }
 
     // Set custom speaker/organization flags and picker values
-    if (editData.speaker && !editData.daijaId) {
+    if ((editData.speaker || (!editData.daija && editData.daijaName)) && !editData.daijaId) {
       setUseCustomSpeaker(true);
     }
     if (editData.organization && !editData.organizationId) {

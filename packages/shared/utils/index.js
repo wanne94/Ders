@@ -9,6 +9,9 @@ export { useDebounce } from './useDebounce.js';
 // Date utilities
 export * from './dateUtils.js';
 
+// Lecture helpers
+export * from './lectureHelpers.js';
+
 // Image helpers
 export * from './imageHelpers.js';
 
@@ -19,4 +22,4 @@ import imageHelpers from './imageHelpers.js';
 export {
   dateUtils,
   imageHelpers
-};
+};

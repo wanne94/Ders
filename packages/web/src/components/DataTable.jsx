@@ -507,7 +507,7 @@ const DataTable = ({
             if (item.daija && typeof item.daija === 'object') {
               return formatDaijaTitle(item.daija.name, item.daija.title) || 'N/A';
             }
-            return item.speaker || 'N/A';
+            return item.daijaName || item.speaker || 'N/A';
           }},
           { id: 'organization', label: 'Udruženje', sortable: true, sortKey: 'organization', getValue: (item) => item.organization || 'N/A' },
           { id: 'date', label: 'Datum', sortable: true, sortKey: 'date', getValue: (item) => {
@@ -644,7 +644,7 @@ const DataTable = ({
             )
           },
           { id: 'title', label: 'Naziv predavanja', sortable: true, getValue: (item) => item.title || 'N/A' },
-          { id: 'speaker', label: 'Predavač', sortable: true, getValue: (item) => item.speaker || 'N/A' },
+          { id: 'speaker', label: 'Predavač', sortable: true, getValue: (item) => item.daijaName || item.speaker || 'N/A' },
           { id: 'date', label: 'Datum', sortable: true, getValue: (item) => {
             const date = item.date;
             return date ? formatDate(date) : 'N/A';

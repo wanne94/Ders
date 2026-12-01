@@ -105,7 +105,7 @@ const DataItem = ({
       return (
         <>
           <Text style={styles.dataItemSubtitle}>
-            {daijaName || item.speaker || 'Nema predavača'}
+            {daijaName || item.daijaName || item.speaker || 'Nema predavača'}
           </Text>
           <Text style={styles.dataItemDetail}>
             {item.organization || 'Nema organizacije'} • {item.city || 'Nema mjesta'}

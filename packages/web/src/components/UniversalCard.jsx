@@ -96,7 +96,7 @@ const UniversalCard = React.memo(({ data }) => {
               ? { icon: User, text: `${data.daijaIds.length} Predavača` }
               : data.daija && typeof data.daija === 'object' 
                 ? { icon: User, text: formatDaijaTitle(data.daija.name, data.daija.title) }
-                : data.speaker ? { icon: User, text: data.speaker }
+                : data.daijaName || data.speaker ? { icon: User, text: data.daijaName || data.speaker }
                 : null,
             // Handle organization display - check all possible organization data sources
             (() => {

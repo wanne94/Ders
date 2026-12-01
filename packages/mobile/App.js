@@ -15,6 +15,7 @@ import {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import UniverzalCard from './components/UniverzalCard';
 import UniversalProfile from './components/UniversalProfile';
+import { filterDaijaIdsWithLectures } from './utils/lectureHelpers';
 import BottomNavigation from './components/BottomNavigation';
 import UniversalPage from './screens/UniversalPage';
 import DashboardScreen from './screens/DashboardScreen';
@@ -68,7 +69,7 @@ const HomePageSectionList = React.memo(React.forwardRef(({ onProfileOpen, onNavi
 
     const normalized = lectures.map(lecture => ({
       ...lecture,
-      type: lecture.type || 'predavanje'
+      type: lecture.type || 'lecture'
     }));
 
     return sortLecturesByStatus(normalized).slice(0, 10);
@@ -79,6 +80,7 @@ const HomePageSectionList = React.memo(React.forwardRef(({ onProfileOpen, onNavi
       return [];
     }
 
+    const daijaIdsWithLectures = filterDaijaIdsWithLectures(lectures);
     const filtered = daije.filter(daija => {
       if (daija.status !== 'approved') {
         return false;
@@ -88,17 +90,7 @@ const HomePageSectionList = React.memo(React.forwardRef(({ onProfileOpen, onNavi
         return daija.lectureCount > 0;
       }
 
-      return (lectures || []).some(lecture => {
-        if (!lecture || lecture.status !== 'approved' || !lecture.daija) {
-          return false;
-        }
-
-        if (typeof lecture.daija === 'object') {
-          return lecture.daija._id === daija._id;
-        }
-
-        return lecture.daija === daija._id;
-      });
+      return daijaIdsWithLectures.has(daija._id);
     });
 
     const shuffled = [...filtered].sort(() => Math.random() - 0.5);
@@ -120,7 +112,7 @@ const HomePageSectionList = React.memo(React.forwardRef(({ onProfileOpen, onNavi
       }
 
       return (lectures || []).some(lecture => {
-        if (!lecture || lecture.status !== 'approved' || !lecture.organization) {
+        if (!lecture || !lecture.organization) {
           return false;
         }
 
@@ -473,6 +465,8 @@ const AppContent = () => {
       case 'profile':
         return (
           <UniversalProfile 
+            // Novi mount pri prelasku na drugi profil, da ne ostane stanje prethodnog
+            key={profileData?._id}
             data={profileData} 
             type={profileType} 
             onBack={handleProfileBack}

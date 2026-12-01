@@ -84,8 +84,9 @@ const LectureFormNew = ({ open, onClose, onSuccess, lecture: existingLecture }) 
       if (daijaIds.length === 0 && existingLecture.daija) {
         daijaIds.push(existingLecture.daija._id || existingLecture.daija);
       }
-      if (customSpeakers.length === 0 && isCustomSpeaker && existingLecture.speaker) {
-        customSpeakers.push(existingLecture.speaker);
+      const storedSpeaker = existingLecture.speaker || existingLecture.daijaName;
+      if (customSpeakers.length === 0 && isCustomSpeaker && storedSpeaker) {
+        customSpeakers.push(storedSpeaker);
       }
       
       setFormData({
