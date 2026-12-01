@@ -84,7 +84,7 @@ describe('extractLecture', () => {
     expect(out).toEqual(base);
 
     const req = client.beta.messages.create.mock.calls[0][0];
-    expect(req.model).toBe('claude-opus-5-5');
+    expect(req.model).toBe('claude-sonnet-5-5');
     expect(req.fallbacks).toBe('default');
     expect(req.betas).toEqual(['server-side-fallback-2026-07-01']);
     expect(req.output_config.effort).toBe('low');

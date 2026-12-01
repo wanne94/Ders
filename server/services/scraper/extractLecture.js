@@ -3,7 +3,7 @@ const sharp = require('sharp');
 const { PRAYERS } = require('../prayerTimes');
 const { numberParts } = require('./numberParts');
 
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-sonnet-5-5';
 const MAX_IMAGE_EDGE = 1568;
 
 const nullableString = { anyOf: [{ type: 'string' }, { type: 'null' }] };
