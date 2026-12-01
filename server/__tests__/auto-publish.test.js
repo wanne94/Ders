@@ -1,3 +1,5 @@
+const path = require('path');
+const { settings } = require('../scripts/auto-publish');
 const { decide, findOrg } = require('../services/autoPublish/decide');
 const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
 const { run } = require('../services/autoPublish/run');
@@ -190,5 +192,30 @@ describe('run', () => {
     const result = await go([post('a')], d, { snapshot: { ...snapshot(), sourceUrls: ['https://t.me/x/a'] } });
     expect(d.extract).not.toHaveBeenCalled();
     expect(result.done).toEqual(['a']);
+  });
+});
+
+describe('settings', () => {
+  const root = path.resolve(__dirname, '..');
+  const scripts = path.join(root, 'scripts');
+  const cmd = 'cd /var/www/ders/server && NODE_ENV=production node -';
+
+  test('bez novih env varijabli: lokalni folderi, .env.development i SSH', () => {
+    expect(settings({})).toEqual({
+      envFile: path.join(root, '.env.development'),
+      runDirs: { fb: path.join(scripts, 'fb-poc-output'), tg: path.join(scripts, 'tg-poc-output') },
+      stateDir: path.join(scripts, 'auto-publish-state'),
+      transport: ['ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', 'root@76.13.133.55', cmd]]
+    });
+  });
+
+  test('na VPS-u: zaseban env fajl, podaci izvan repoa i upis bez SSH', () => {
+    const env = { DERS_ENV_FILE: '/var/lib/x/.env', SCRAPER_DATA_DIR: '/var/lib/x', AUTO_PUBLISH_LOCAL: '1' };
+    expect(settings(env)).toEqual({
+      envFile: '/var/lib/x/.env',
+      runDirs: { fb: '/var/lib/x/fb', tg: '/var/lib/x/tg' },
+      stateDir: '/var/lib/x/state',
+      transport: ['sh', ['-c', cmd]]
+    });
   });
 });

@@ -4,11 +4,12 @@
 //     --init      označi sve dosadašnje objave kao obrađene i izađi
 //     --hours=<n> starost objava (default 72)
 //     --max=<n>   najviše samostalnih objava po pokretanju (default 10)
-// Fajl scripts/auto-publish-state/STOP zaustavlja upis.
+// Fajl STOP u folderu stanja zaustavlja upis.
+// Env: DERS_ENV_FILE (env fajl), SCRAPER_DATA_DIR (<dir>/fb, /tg, /state), AUTO_PUBLISH_LOCAL=1 (radi na VPS-u, bez SSH)
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-require('dotenv').config({ path: path.resolve(__dirname, '..', '.env.development') });
+require('dotenv').config({ path: settings(process.env).envFile });
 const Anthropic = require('@anthropic-ai/sdk');
 const { extractLecture, sarajevoDate } = require('../services/scraper/extractLecture');
 const { downloadImage } = require('../services/imageService');
@@ -16,10 +17,20 @@ const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublis
 const { run } = require('../services/autoPublish/run');
 const { buildScript, MARKER } = require('../services/autoPublish/remote');
 
-const SSH_TARGET = 'root@76.13.133.55';
-const REMOTE_CMD = 'cd /var/www/ders/server && NODE_ENV=production node -';
-const STATE_DIR = path.join(__dirname, 'auto-publish-state');
-const STATE_FILE = path.join(STATE_DIR, 'state.json');
+function settings(env) {
+  const sshTarget = 'root@76.13.133.55';
+  const remoteCmd = 'cd /var/www/ders/server && NODE_ENV=production node -';
+  const data = env.SCRAPER_DATA_DIR;
+  const dataDir = (name, fallback) => (data ? path.join(data, name) : path.join(__dirname, fallback));
+  return {
+    envFile: env.DERS_ENV_FILE || path.resolve(__dirname, '..', '.env.development'),
+    runDirs: { fb: dataDir('fb', 'fb-poc-output'), tg: dataDir('tg', 'tg-poc-output') },
+    stateDir: dataDir('state', 'auto-publish-state'),
+    transport: env.AUTO_PUBLISH_LOCAL === '1'
+      ? ['sh', ['-c', remoteCmd]]
+      : ['ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', sshTarget, remoteCmd]]
+  };
+}
 
 function parseArgs(argv) {
   const options = { hours: 72, max: 10 };
@@ -34,8 +45,7 @@ function parseArgs(argv) {
 }
 
 // Svi dovršeni runovi, da se propušteni termin objave ne izgubi
-function readRuns(dir, field) {
-  const folder = path.join(__dirname, dir);
+function readRuns(folder, field) {
   const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => /^run-.*\.json$/.test(f)).sort() : [];
   return {
     [field]: files.flatMap((f) => {
@@ -45,8 +55,8 @@ function readRuns(dir, field) {
   };
 }
 
-const remote = (payload) => new Promise((resolve, reject) => {
-  const child = execFile('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20', SSH_TARGET, REMOTE_CMD],
+const remote = ([command, args], payload) => new Promise((resolve, reject) => {
+  const child = execFile(command, args,
     { timeout: 120000, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) => {
       const line = stdout.split('\n').find((l) => l.startsWith(MARKER));
       if (error || !line) return reject(new Error(`SSH/produkcija: ${(stderr || error?.message || 'nema odgovora').trim().slice(-300)}`));
@@ -61,10 +71,12 @@ const sarajevoTime = (date) => new Intl.DateTimeFormat('en-GB', {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const runs = { fb: readRuns('fb-poc-output', 'pages'), tg: readRuns('tg-poc-output', 'channels') };
-  fs.mkdirSync(STATE_DIR, { recursive: true });
-  const seen = new Set(fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).seen : []);
-  const saveState = () => fs.writeFileSync(STATE_FILE, JSON.stringify({ seen: [...seen] }));
+  const { runDirs, stateDir, transport } = settings(process.env);
+  const stateFile = path.join(stateDir, 'state.json');
+  const runs = { fb: readRuns(runDirs.fb, 'pages'), tg: readRuns(runDirs.tg, 'channels') };
+  fs.mkdirSync(stateDir, { recursive: true });
+  const seen = new Set(fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')).seen : []);
+  const saveState = () => fs.writeFileSync(stateFile, JSON.stringify({ seen: [...seen] }));
 
   if (options.init) {
     postKeys(runs).forEach((key) => seen.add(key));
@@ -72,9 +84,9 @@ async function main() {
     console.log(`Označeno obrađenim: ${seen.size}`);
     return;
   }
-  if (options.confirm && fs.existsSync(path.join(STATE_DIR, 'STOP'))) throw new Error('Postoji STOP fajl, upis je zaustavljen');
+  if (options.confirm && fs.existsSync(path.join(stateDir, 'STOP'))) throw new Error('Postoji STOP fajl, upis je zaustavljen');
   // Bez početnog stanja bi se objavilo sve što je ikad dohvaćeno
-  if (options.confirm && !fs.existsSync(STATE_FILE)) throw new Error('Prvo pokreni --init');
+  if (options.confirm && !fs.existsSync(stateFile)) throw new Error('Prvo pokreni --init');
 
   const now = new Date();
   console.log(`\n=== ${now.toISOString()} ${options.confirm ? 'CONFIRM' : 'DRY-RUN'}`);
@@ -83,7 +95,7 @@ async function main() {
   if (!posts.length) return;
 
   const today = sarajevoDate(now);
-  const snapshot = await remote({ op: 'snapshot', today });
+  const snapshot = await remote(transport, { op: 'snapshot', today });
   const anthropic = new Anthropic();
   const result = await run({
     posts, snapshot, confirm: options.confirm, maxPublish: options.max,
@@ -92,7 +104,7 @@ async function main() {
       download: (post) => downloadImageFor(post, { download: downloadImage }),
       extract: (args) => extractLecture(anthropic, args),
       apply: async ({ imageBuffer, daija, org, ...item }) => {
-        const out = await remote({
+        const out = await remote(transport, {
           ...item, op: 'apply', daijaId: daija?._id, org: org || null, imageBase64: imageBuffer?.toString('base64') || null
         });
         console.log(`  upis: ${out.status}${out.id ? ` ${out.id}` : ''}${out.error ? ` (${out.error})` : ''} ← ${item.post.sourceUrl}`);
@@ -124,4 +136,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs };
+module.exports = { parseArgs, settings };
