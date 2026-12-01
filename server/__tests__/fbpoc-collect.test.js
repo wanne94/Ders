@@ -17,8 +17,13 @@ describe('assertNotBlocked', () => {
   });
 });
 
+const graphqlFeed = (...times) => times.map((time) => JSON.stringify({
+  label: '$stream$timeline_list_feed_units',
+  data: { node: { post_id: String(time), comet_sections: { content: { story: { wwwURL: `${PAGE}/posts/${time}` } }, t: { creation_time: time } } } }
+})).join('\n');
+
 // Lažni browser: samo ono što collectBrowser dira na Playwright stranici
-function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = false, hangBody = false } = {}) {
+function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = false, hangBody = false, feedTimes = null } = {}) {
   const state = { scrolls: 0, closed: false };
   let onResponse;
   const hidden = { first: () => hidden, isVisible: async () => false };
@@ -35,7 +40,7 @@ function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = fal
         onResponse({
           url: () => 'https://www.facebook.com/api/graphql/',
           status: () => graphqlStatus,
-          text: async () => { if (hangBody) return new Promise(() => {}); if (failBody) throw new Error('nema tijela'); return `odgovor-${state.scrolls}`; }
+          text: async () => { if (hangBody) return new Promise(() => {}); if (failBody) throw new Error('nema tijela'); return feedTimes ? graphqlFeed(...feedTimes(state.scrolls)) : `odgovor-${state.scrolls}`; }
         });
       }
     }
@@ -76,5 +81,28 @@ describe('collectBrowser', () => {
   test('nesnimljen odgovor se broji', async () => {
     const { browser } = fakeBrowser({ failBody: true });
     expect((await collectBrowser(browser, PAGE)).captureErrors).toBe(4);
+  });
+
+  describe('rano zaustavljanje kad su objave već viđene', () => {
+    test('staje čim feed sadrži bar 2 poznate objave', async () => {
+      const { browser, state } = fakeBrowser({ feedTimes: () => [300, 200, 100] });
+      const result = await collectBrowser(browser, PAGE, { knownPostTimes: [100, 200] });
+      expect(result.stoppedBecause).toBe('known');
+      expect(state.scrolls).toBe(1);
+    });
+
+    test('jedna poznata objava nije dovoljna (može biti zakačena)', async () => {
+      const { browser, state } = fakeBrowser({ feedTimes: () => [300, 100] });
+      const result = await collectBrowser(browser, PAGE, { knownPostTimes: [100, 200] });
+      expect(result.stoppedBecause).toBe('maxScrolls');
+      expect(state.scrolls).toBe(4);
+    });
+
+    test('bez poznatih objava ponašanje je isto kao prije', async () => {
+      const { browser, state } = fakeBrowser({ feedTimes: () => [300, 200, 100] });
+      const result = await collectBrowser(browser, PAGE, { knownPostTimes: null });
+      expect(result.stoppedBecause).toBe('maxScrolls');
+      expect(state.scrolls).toBe(4);
+    });
   });
 });

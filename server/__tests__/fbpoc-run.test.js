@@ -19,6 +19,12 @@ const FIVE = [100, 1000, 2000, 3000, 4000];
 const boom = async () => { throw new Error('pad'); };
 
 describe('runPage', () => {
+  test('browseru se šalju poznata vremena objava', async () => {
+    const browser = jest.fn(async () => ({ payloads: [feed(...FIVE)], stoppedBecause: 'known', captureErrors: 0 }));
+    await runPage(PAGE, FIVE, { browser });
+    expect(browser).toHaveBeenCalledWith({ knownPostTimes: FIVE });
+  });
+
   test('objave dobijene: ok, bez upozorenja, linkovi očišćeni', async () => {
     const result = await runPage(PAGE, FIVE, deps(FIVE));
     expect(result).toMatchObject({ page: PAGE, ok: true, errors: [], warnings: [], stoppedBecause: 'wall' });

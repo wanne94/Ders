@@ -1,5 +1,9 @@
 // Dohvat FB stranice (koriste ga uvoz i probni test). Bez logina i bez izmjene User-Agenta; odgovori se samo čitaju.
+const { parseFeed } = require('./fbParseFeed');
+
 const MAX_SCROLLS = 4;
+// Jedna poznata objava može biti zakačena na vrhu, pa staje tek kod dvije
+const STOP_AFTER_KNOWN = 2;
 const CAPTURE_TIMEOUT_MS = 20000;
 const LOGIN_WALL = '[role="dialog"] input[name="pass"]';
 const CAPTCHA = 'iframe[src*="captcha"], #captcha';
@@ -18,7 +22,8 @@ function assertNotBlocked({ status, url }) {
 
 const isVisible = (locator) => locator.isVisible().catch(() => false);
 
-async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIMEOUT_MS } = {}) {
+// knownPostTimes: vremena objava iz prošlog pokretanja; kad ih se vidi dovoljno, dalje skrolanje nema smisla
+async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIMEOUT_MS, knownPostTimes = null } = {}) {
   const context = await browser.newContext({ locale: 'bs-BA', viewport: { width: 1280, height: 900 } });
   try {
     const page = await context.newPage();
@@ -68,6 +73,11 @@ async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIM
         await checkpoint();
       }
       if (await isVisible(page.locator(LOGIN_WALL).first())) { stoppedBecause = 'wall'; break; }
+      if (knownPostTimes?.length
+        && parseFeed(payloads).posts.filter((p) => knownPostTimes.includes(p.postedAt)).length >= STOP_AFTER_KNOWN) {
+        stoppedBecause = 'known';
+        break;
+      }
       if (scrolls === MAX_SCROLLS) break;
       await page.mouse.wheel(0, 2500);
       await page.waitForTimeout(3000);

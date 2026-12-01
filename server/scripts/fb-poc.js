@@ -53,9 +53,9 @@ async function main() {
       pages,
       outDir,
       depsFor: (page) => ({
-        browser: async () => {
+        browser: async (options) => {
           browser = browser || await chromium.launch({ headless: true });
-          return collectBrowser(browser, page);
+          return collectBrowser(browser, page, options);
         }
       })
     });

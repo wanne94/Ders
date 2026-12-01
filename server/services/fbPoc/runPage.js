@@ -11,7 +11,7 @@ async function runPage(pageUrl, seenPostTimes, deps) {
   let posts = [];
   let stoppedBecause = null;
   try {
-    const collected = await deps.browser();
+    const collected = await deps.browser({ knownPostTimes: seenPostTimes });
     stoppedBecause = collected.stoppedBecause;
     const parsed = parseFeed(collected.payloads);
     posts = parsed.posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url) }));
@@ -61,7 +61,8 @@ async function runAll({ pages, outDir, depsFor }) {
       if (stateWarning) result.warnings.push(stateWarning);
       run.pages.push(result);
       writeJson(runFile, run);
-      if (result.posts.length) state[page] = result.posts.map((p) => p.postedAt);
+      // Spaja se sa starim: kad dohvat stane rano, vraća malo objava, a poznate treba zadržati
+      if (result.posts.length) state[page] = [...new Set([...result.posts.map((p) => p.postedAt), ...(state[page] || [])])].slice(0, 50);
       writeJson(stateFile, state);
     } catch (error) {
       if (!(error instanceof BlockedError)) throw error;
