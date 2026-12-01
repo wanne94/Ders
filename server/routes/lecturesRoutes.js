@@ -169,6 +169,8 @@ router.put('/:id', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
       await updatedLecture.save();
     }
 
+    await updatedLecture.populate(POPULATE);
+
     res.json({
       success: true,
       message: 'Predavanje uspjesno azurirano',

@@ -97,7 +97,8 @@ describe('organizationId pri POST i PUT', () => {
     const id = new mongoose.Types.ObjectId().toString();
     const ok = await request(app).put(`/api/lectures/${lec._id}`).set('Authorization', adminToken())
       .send({ organizationId: id });
-    expect(ok.body.lecture.organizationId).toBe(id);
+    expect(ok.status).toBe(200);
+    expect(String((await Lecture.findById(lec._id).lean()).organizationId)).toBe(id);
 
     const bad = await request(app).put(`/api/lectures/${lec._id}`).set('Authorization', adminToken())
       .send({ organizationId: 'smeće' });
@@ -185,9 +186,10 @@ describe('predavač bez profila (daijaName)', () => {
     const { _id } = await mkLecture({ daija: d._id, organizationId: org._id });
     const full = (await request(app).get(`/api/lectures/${_id}`)).body;
 
-    const res = await put(_id, full);
-    expect(res.body.lecture.daija).toBe(String(d._id));
-    expect(res.body.lecture.organizationId).toBe(String(org._id));
+    expect((await put(_id, full)).status).toBe(200);
+    const saved = await Lecture.findById(_id).lean();
+    expect(String(saved.daija)).toBe(String(d._id));
+    expect(String(saved.organizationId)).toBe(String(org._id));
   });
 });
 
@@ -202,5 +204,17 @@ describe('GET rute vraćaju organizaciju za link', () => {
       const lecture = Array.isArray(body) ? body[0] : body;
       expect({ url, org: lecture.organizationId }).toMatchObject({ url, org: { _id: String(org._id), name: 'Udruženje A' } });
     }
+  });
+});
+
+describe('odgovor na PUT', () => {
+  test('vraća popunjene veze, da prikaz nakon izmjene ne izgubi predavača', async () => {
+    const d = await mkDaija('Prvi');
+    const org = await Organization.create({ name: 'Udruženje A' });
+    const { _id } = await mkLecture({ daija: d._id, organizationId: org._id });
+
+    const res = await request(app).put(`/api/lectures/${_id}`).set('Authorization', adminToken()).send({ title: 'novi' });
+    expect(res.body.lecture.daija).toMatchObject({ name: 'Prvi', title: 'dr' });
+    expect(res.body.lecture.organizationId).toMatchObject({ name: 'Udruženje A' });
   });
 });

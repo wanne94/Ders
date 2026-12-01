@@ -15,3 +15,9 @@ export const getOrganizationId = (lecture) =>
 export const filterDaijaIdsWithLectures = (lectures) => new Set(
   (lectures || []).map((lecture) => lecture?.daija?._id || lecture?.daija).filter(Boolean)
 );
+
+// Ručno upisan naziv više ne pripada ranije vezanom udruženju
+export const withOrganizationName = (form, organization) => ({ ...form, organization, organizationId: null });
+
+// Uz profil daije upisano ime se nikad ne bi prikazalo
+export const isLecturerNameEditable = (lecture) => !lecture?.daija;

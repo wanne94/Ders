@@ -25,7 +25,7 @@ import { isAuthenticated as checkIsAuthenticated } from '../utils/authHelpers';
 import CancellationReportButton from './CancellationReportButton';
 import UniverzalCard from './UniverzalCard';
 import { sortLecturesByTime } from '../utils/sortingUtils';
-import { getLecturerName, getOrganizerName, getOrganizationId } from '../utils/lectureHelpers';
+import { getLecturerName, getOrganizerName, getOrganizationId, withOrganizationName, isLecturerNameEditable } from '../utils/lectureHelpers';
 import { getStartTime } from '../utils/lectureStatusHelpers';
 import { formatLectureTime } from '@ders-ba/shared/utils/lectureHelpers';
 
@@ -876,19 +876,23 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
                       placeholder="Naslov predavanja"
                     />
                     
-                    <Text style={styles.inputLabel}>Predavač</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={editForm.daijaName ?? editForm.speaker}
-                      onChangeText={(text) => setEditForm({...editForm, daijaName: text})}
-                      placeholder="Ime predavača"
-                    />
+                    {isLecturerNameEditable(profile) && (
+                      <>
+                        <Text style={styles.inputLabel}>Predavač</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={editForm.daijaName ?? editForm.speaker}
+                          onChangeText={(text) => setEditForm({...editForm, daijaName: text})}
+                          placeholder="Ime predavača"
+                        />
+                      </>
+                    )}
                     
                     <Text style={styles.inputLabel}>Organizacija</Text>
                     <TextInput
                       style={styles.input}
                       value={editForm.organization}
-                      onChangeText={(text) => setEditForm({...editForm, organization: text})}
+                      onChangeText={(text) => setEditForm(withOrganizationName(editForm, text))}
                       placeholder="Naziv organizacije"
                     />
                     

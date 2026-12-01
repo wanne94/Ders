@@ -1,4 +1,4 @@
-import { getLecturerName, getOrganizerName, getOrganizationId, filterDaijaIdsWithLectures } from '../utils/lectureHelpers';
+import { getLecturerName, getOrganizerName, getOrganizationId, filterDaijaIdsWithLectures, withOrganizationName, isLecturerNameEditable } from '../utils/lectureHelpers';
 import { formatLectureTime } from '@ders-ba/shared/utils/lectureHelpers';
 
 describe('getLecturerName', () => {
@@ -43,5 +43,18 @@ describe('formatLectureTime (dijeljeno s webom)', () => {
     expect(formatLectureTime({ timeNote: 'Poslije jacije', prayerTime: '17:40' })).toBe('Poslije jacije (17:40)');
     expect(formatLectureTime({ timeNote: 'Poslije jacije' })).toBe('Poslije jacije');
     expect(formatLectureTime({})).toBe('');
+  });
+});
+
+describe('admin izmjena', () => {
+  test('ručni naziv organizacije prekida vezu sa starim udruženjem', () => {
+    const form = { title: 't', organization: 'A', organizationId: { _id: '1', name: 'A' } };
+    expect(withOrganizationName(form, 'B')).toEqual({ title: 't', organization: 'B', organizationId: null });
+  });
+
+  test('ime predavača se unosi samo kad predavanje nema profil daije', () => {
+    expect(isLecturerNameEditable({ daija: { _id: '1', name: 'X' } })).toBe(false);
+    expect(isLecturerNameEditable({ daija: '65f000000000000000000001' })).toBe(false);
+    expect(isLecturerNameEditable({ daijaName: 'Jakub Alagić' })).toBe(true);
   });
 });

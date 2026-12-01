@@ -61,7 +61,7 @@ const ItemDetailsModal = ({
         <View style={styles.detailRow}>
           <Ionicons name="person-outline" size={20} color={COLORS.primary} />
           <Text style={styles.detailText}>
-            {daijaName || item.speaker || 'Nema predavača'}
+            {daijaName || item.daijaName || item.speaker || 'Nema predavača'}
           </Text>
         </View>
 
