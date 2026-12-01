@@ -990,13 +990,12 @@ const ProfilePage = () => {
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="text-white">
-                              {((profile.organizationId && typeof profile.organizationId === 'object' && profile.organizationId._id) ||
-                                (profile.organization && typeof profile.organization === 'object' && profile.organization._id)) ? (
+                              {(profile.organizationId?._id || profile.organizationId || profile.organization?._id) ? (
                                 <Link href={`/profile/organization/${
-                                  profile.organizationId?._id || profile.organization?._id
+                                  profile.organizationId?._id || profile.organizationId || profile.organization?._id
                                 }`}>
                                   <div className="text-lg font-medium hover:underline cursor-pointer transition-all hover:text-blue-200">
-                                    {profile.organizationId?.name || profile.organization?.name}
+                                    {profile.organizationId?.name || profile.organization?.name || profile.organizationName || profile.organization}
                                   </div>
                                 </Link>
                               ) : (
