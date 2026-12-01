@@ -14,10 +14,11 @@ function parseLectureDate(value) {
   return { date };
 }
 
-function buildLecture({ title, image, daija, organization, organizationId, address, city, time }, date) {
+function buildLecture({ title, image, daija, daijaName, organization, organizationId, address, city, time }, date) {
   return new Lecture({
     title: title || '',
     daija: mongoose.Types.ObjectId.isValid(daija) ? daija : undefined,
+    daijaName: daijaName || undefined,
     organization: organization || '',
     organizationId: mongoose.Types.ObjectId.isValid(organizationId) ? organizationId : undefined,
     address: address || '',

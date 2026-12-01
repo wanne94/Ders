@@ -168,3 +168,29 @@ test('neispravan ID → 400, nepostojeći → 404', async () => {
   expect((await api('post', '/xyz/approve')).status).toBe(400);
   expect((await api('post', '/64b000000000000000000009/reject')).status).toBe(404);
 });
+
+describe('ime predavača bez profila', () => {
+  const unknown = () => mk({ matchedDaijaId: undefined, extracted: { title: 'Sabur', date: '2999-01-01', city: 'Tuzla', daijaName: 'Jakub Alagić' } });
+
+  test('approve prenosi daijaName iz ekstrakcije', async () => {
+    const c = await unknown();
+    expect((await api('post', `/${c._id}/approve`).send({})).status).toBe(201);
+    expect((await Lecture.findOne().lean()).daijaName).toBe('Jakub Alagić');
+  });
+
+  test('admin ispravka imena ima prednost', async () => {
+    const c = await unknown();
+    await api('post', `/${c._id}/approve`).send({ daijaName: 'Ispravljeno Ime' });
+    expect((await Lecture.findOne().lean()).daijaName).toBe('Ispravljeno Ime');
+  });
+
+  test('placeholder poster dobija ime predavača bez profila', async () => {
+    const c = await unknown();
+    await ScrapedLecture.updateOne({ _id: c._id }, { $unset: { image: 1 } });
+    const spy = jest.spyOn(Buffer, 'from');
+    await api('post', `/${c._id}/approve`).send({});
+    const svg = spy.mock.calls.map(([v]) => v).find((v) => typeof v === 'string' && v.startsWith('<svg'));
+    spy.mockRestore();
+    expect(svg).toContain('Jakub Alagić');
+  });
+});

@@ -60,6 +60,7 @@ async function createLectureFrom(candidate, body) {
   const lecture = buildLecture({
     title: pick('title', extracted.title),
     daija: pick('daija', candidate.matchedDaijaId),
+    daijaName: pick('daijaName', extracted.daijaName),
     organization: pick('organization', org?.name?.trim() || extracted.organizationName),
     organizationId: pick('organizationId', org?._id),
     address: pick('address', extracted.address),
@@ -72,7 +73,7 @@ async function createLectureFrom(candidate, body) {
 
   if (!candidate.image) {
     const daija = lecture.daija ? await Daija.findById(lecture.daija).select('name').lean() : null;
-    const poster = await savePlaceholderPoster({ title: lecture.title, daijaName: daija?.name, city: lecture.city, date });
+    const poster = await savePlaceholderPoster({ title: lecture.title, daijaName: daija?.name || lecture.daijaName, city: lecture.city, date });
     lecture.image = poster.path;
   }
   return lecture.save();

@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const lectureSchema = new mongoose.Schema({
   title: { type: String, trim: true, maxlength: 120 },
   daija: { type: mongoose.Schema.Types.ObjectId, ref: 'Daija' },
+  // Ime predavača koji nema profil daije
+  daijaName: { type: String, trim: true },
   organization: { type: String, trim: true },
   organizationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization' },
   address: { type: String, trim: true },

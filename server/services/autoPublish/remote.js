@@ -56,7 +56,7 @@ async function remoteMain(payload) {
 
     try {
       const lecture = buildLecture({
-        title: e.title, image, daija: daijaId, organization: (org?.name || e.organizationName || '').trim(),
+        title: e.title, image, daija: daijaId, daijaName: e.daijaName, organization: (org?.name || e.organizationName || '').trim(),
         organizationId: org?._id, address: e.address || org?.address || '', city, time: e.time
       }, date);
       await applyPrayerTime(lecture, e.afterPrayer);

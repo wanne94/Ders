@@ -154,3 +154,53 @@ describe('PUT i vrijeme namaza', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 });
+
+describe('predavač bez profila (daijaName)', () => {
+  const future = () => new Date(Date.now() + 7 * 864e5).toISOString();
+  const post = (body) => request(app).post('/api/lectures').set('Authorization', adminToken())
+    .send({ title: 't', image: '/x.webp', date: future(), ...body });
+  const put = (id, body) => request(app).put(`/api/lectures/${id}`).set('Authorization', adminToken()).send(body);
+
+  test('POST sprema daijaName i vraćaju ga /:id i /public', async () => {
+    const { body } = await post({ daijaName: ' Jakub Alagić ' });
+    expect((await request(app).get(`/api/lectures/${body.lecture._id}`)).body.daijaName).toBe('Jakub Alagić');
+    expect((await request(app).get('/api/lectures/public')).body[0].daijaName).toBe('Jakub Alagić');
+  });
+
+  test('POST i PUT prihvataju speaker kao alias', async () => {
+    const { body } = await post({ speaker: 'Jakub Alagić' });
+    expect(body.lecture.daijaName).toBe('Jakub Alagić');
+    expect((await put(body.lecture._id, { speaker: 'Drugi' })).body.lecture.daijaName).toBe('Drugi');
+  });
+
+  test('PUT: prazan speaker iz forme ne briše ime, prazan daijaName briše', async () => {
+    const { _id } = await mkLecture({ daijaName: 'Jakub Alagić' });
+    expect((await put(_id, { speaker: '', title: 'x' })).body.lecture.daijaName).toBe('Jakub Alagić');
+    expect((await put(_id, { daijaName: '' })).body.lecture.daijaName).toBe('');
+  });
+
+  test('PUT s popunjenim objektima (izmjena iz mobilne aplikacije) čuva veze', async () => {
+    const d = await mkDaija('Prvi');
+    const org = await Organization.create({ name: 'Udruženje A' });
+    const { _id } = await mkLecture({ daija: d._id, organizationId: org._id });
+    const full = (await request(app).get(`/api/lectures/${_id}`)).body;
+
+    const res = await put(_id, full);
+    expect(res.body.lecture.daija).toBe(String(d._id));
+    expect(res.body.lecture.organizationId).toBe(String(org._id));
+  });
+});
+
+describe('GET rute vraćaju organizaciju za link', () => {
+  test('organizationId je popunjen s name i slug na svim GET rutama', async () => {
+    const d = await mkDaija('Prvi');
+    const org = await Organization.create({ name: 'Udruženje A' });
+    const { _id } = await mkLecture({ daija: d._id, organizationId: org._id });
+
+    for (const url of ['/public', '/latest', `/daija/${d._id}`, `/organization/${org._id}`, `/${_id}`]) {
+      const { body } = await request(app).get(`/api/lectures${url}`);
+      const lecture = Array.isArray(body) ? body[0] : body;
+      expect({ url, org: lecture.organizationId }).toMatchObject({ url, org: { _id: String(org._id), name: 'Udruženje A' } });
+    }
+  });
+});

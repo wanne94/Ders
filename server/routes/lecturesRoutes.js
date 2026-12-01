@@ -8,12 +8,23 @@ const { isAdminOrSuperAdmin } = require('../middleware/auth');
 const { parseLectureDate, buildLecture } = require('../services/lectureService');
 const { getPrayerTime } = require('../services/prayerTimes');
 
+// Mobilna izmjena šalje cijelo (populate-ovano) predavanje, pa veza može biti i objekat
+const refId = (value) => value?._id || value;
+
+// Forme šalju ime kao `speaker`; njihov prazan string ne smije obrisati sačuvano ime
+const lecturerName = ({ daijaName, speaker }) => daijaName ?? (speaker || undefined);
+
+const POPULATE = [
+  { path: 'daija', select: 'name title' },
+  { path: 'organizationId', select: 'name slug' }
+];
+
 // GET /public - Vraca sve lectures (samo image + date)
 router.get('/public', async (req, res) => {
   try {
     const lectures = await Lecture.find({})
       .sort({ date: -1 })
-      .populate('daija', 'name title')
+      .populate(POPULATE)
       .lean();
 
     res.json(lectures);
@@ -29,7 +40,7 @@ router.get('/latest', async (req, res) => {
     const lectures = await Lecture.find({})
       .sort({ date: -1 })
       .limit(limit)
-      .populate('daija', 'name title')
+      .populate(POPULATE)
       .lean();
 
     res.json(lectures);
@@ -46,7 +57,7 @@ router.get('/daija/:id', async (req, res) => {
     }
     const lectures = await Lecture.find({ daija: req.params.id })
       .sort({ date: -1 })
-      .populate('daija', 'name title')
+      .populate(POPULATE)
       .lean();
     res.json(lectures);
   } catch (error) {
@@ -64,7 +75,7 @@ router.get('/organization/:id', async (req, res) => {
     if (!org) return res.json([]);
     const lectures = await Lecture.find({ $or: [{ organizationId: org._id }, { organization: (org.name || '').trim() }] })
       .sort({ date: -1 })
-      .populate('daija', 'name title')
+      .populate(POPULATE)
       .lean();
     res.json(lectures);
   } catch (error) {
@@ -79,7 +90,7 @@ router.get('/:id', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Neispravan ID format' });
     }
 
-    const lecture = await Lecture.findById(req.params.id).populate('daija', 'name title').lean();
+    const lecture = await Lecture.findById(req.params.id).populate(POPULATE).lean();
 
     if (!lecture) {
       return res.status(404).json({ success: false, message: 'Predavanje nije pronadjeno' });
@@ -101,7 +112,10 @@ router.post('/', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
       return res.status(400).json({ success: false, message: error });
     }
 
-    const newLecture = buildLecture({ title, image, daija, organization, organizationId, address, city, time }, lectureDate);
+    const newLecture = buildLecture({
+      title, image, daija: refId(daija), daijaName: lecturerName(req.body),
+      organization, organizationId: refId(organizationId), address, city, time
+    }, lectureDate);
 
     const savedLecture = await newLecture.save();
 
@@ -122,11 +136,15 @@ router.put('/:id', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Neispravan ID format' });
     }
 
-    const { title, image, date, daija, organization, organizationId, address, city, time } = req.body;
+    const { title, image, date, organization, address, city, time } = req.body;
+    const daija = refId(req.body.daija);
+    const organizationId = refId(req.body.organizationId);
+    const daijaName = lecturerName(req.body);
     const updateData = {};
 
     if (title !== undefined) updateData.title = title;
     if (daija !== undefined) updateData.daija = mongoose.Types.ObjectId.isValid(daija) ? daija : null;
+    if (daijaName !== undefined) updateData.daijaName = daijaName;
     if (organization !== undefined) updateData.organization = organization;
     if (organizationId !== undefined) updateData.organizationId = mongoose.Types.ObjectId.isValid(organizationId) ? organizationId : null;
     if (address !== undefined) updateData.address = address;
