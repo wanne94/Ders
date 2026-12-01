@@ -105,4 +105,25 @@ describe('collectBrowser', () => {
       expect(state.scrolls).toBe(4);
     });
   });
+
+  describe('rano zaustavljanje kad su objave prestare', () => {
+    test('staje čim feed sadrži bar 2 objave starije od granice', async () => {
+      const { browser, state } = fakeBrowser({ feedTimes: () => [300, 120, 100] });
+      const result = await collectBrowser(browser, PAGE, { minPostedAt: 150 });
+      expect(result.stoppedBecause).toBe('old');
+      expect(state.scrolls).toBe(1);
+    });
+
+    test('jedna stara objava nije dovoljna (može biti zakačena)', async () => {
+      const { browser, state } = fakeBrowser({ feedTimes: () => [300, 200, 100] });
+      const result = await collectBrowser(browser, PAGE, { minPostedAt: 150 });
+      expect(result.stoppedBecause).toBe('maxScrolls');
+      expect(state.scrolls).toBe(4);
+    });
+
+    test('bez granice ponašanje je isto kao prije', async () => {
+      const { browser } = fakeBrowser({ feedTimes: () => [300, 120, 100] });
+      expect((await collectBrowser(browser, PAGE)).stoppedBecause).toBe('maxScrolls');
+    });
+  });
 });

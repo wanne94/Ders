@@ -22,7 +22,16 @@ describe('runPage', () => {
   test('browseru se šalju poznata vremena objava', async () => {
     const browser = jest.fn(async () => ({ payloads: [feed(...FIVE)], stoppedBecause: 'known', captureErrors: 0 }));
     await runPage(PAGE, FIVE, { browser });
-    expect(browser).toHaveBeenCalledWith({ knownPostTimes: FIVE });
+    expect(browser).toHaveBeenCalledWith(expect.objectContaining({ knownPostTimes: FIVE }));
+  });
+
+  test('browseru se šalje granica starosti od 96h', async () => {
+    const browser = jest.fn(async () => ({ payloads: [feed(...FIVE)], stoppedBecause: 'old', captureErrors: 0 }));
+    const before = Math.floor(Date.now() / 1000) - 96 * 3600;
+    await runPage(PAGE, null, { browser });
+    const { minPostedAt } = browser.mock.calls[0][0];
+    expect(minPostedAt).toBeGreaterThanOrEqual(before);
+    expect(minPostedAt).toBeLessThanOrEqual(before + 5);
   });
 
   test('objave dobijene: ok, bez upozorenja, linkovi očišćeni', async () => {

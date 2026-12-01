@@ -5,13 +5,16 @@ const { parseFeed } = require('../scraper/fbParseFeed');
 const { BlockedError } = require('../scraper/fbCollect');
 const { normalizeSourceUrl } = require('../scraper/facebookUrl');
 
+// Auto-objava gleda zadnjih 72h; ostatak je rezerva za zakašnjeli cron
+const MAX_AGE_HOURS = 96;
+
 async function runPage(pageUrl, seenPostTimes, deps) {
   const errors = [];
   const warnings = [];
   let posts = [];
   let stoppedBecause = null;
   try {
-    const collected = await deps.browser({ knownPostTimes: seenPostTimes });
+    const collected = await deps.browser({ knownPostTimes: seenPostTimes, minPostedAt: Math.floor(Date.now() / 1000) - MAX_AGE_HOURS * 3600 });
     stoppedBecause = collected.stoppedBecause;
     const parsed = parseFeed(collected.payloads);
     posts = parsed.posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url) }));

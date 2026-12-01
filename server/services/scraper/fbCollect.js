@@ -2,8 +2,9 @@
 const { parseFeed } = require('./fbParseFeed');
 
 const MAX_SCROLLS = 4;
-// Jedna poznata objava može biti zakačena na vrhu, pa staje tek kod dvije
+// Jedna poznata ili stara objava može biti zakačena na vrhu, pa staje tek kod dvije
 const STOP_AFTER_KNOWN = 2;
+const STOP_AFTER_OLD = 2;
 const CAPTURE_TIMEOUT_MS = 20000;
 const LOGIN_WALL = '[role="dialog"] input[name="pass"]';
 const CAPTCHA = 'iframe[src*="captcha"], #captcha';
@@ -22,8 +23,9 @@ function assertNotBlocked({ status, url }) {
 
 const isVisible = (locator) => locator.isVisible().catch(() => false);
 
-// knownPostTimes: vremena objava iz prošlog pokretanja; kad ih se vidi dovoljno, dalje skrolanje nema smisla
-async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIMEOUT_MS, knownPostTimes = null } = {}) {
+// knownPostTimes: vremena objava iz prošlog pokretanja; minPostedAt: starije objave nikoga ne zanimaju.
+// Kad se vidi dovoljno jednih ili drugih, dalje skrolanje nema smisla.
+async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIMEOUT_MS, knownPostTimes = null, minPostedAt = null } = {}) {
   const context = await browser.newContext({ locale: 'bs-BA', viewport: { width: 1280, height: 900 } });
   try {
     const page = await context.newPage();
@@ -73,10 +75,16 @@ async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIM
         await checkpoint();
       }
       if (await isVisible(page.locator(LOGIN_WALL).first())) { stoppedBecause = 'wall'; break; }
-      if (knownPostTimes?.length
-        && parseFeed(payloads).posts.filter((p) => knownPostTimes.includes(p.postedAt)).length >= STOP_AFTER_KNOWN) {
-        stoppedBecause = 'known';
-        break;
+      if (knownPostTimes?.length || minPostedAt) {
+        const { posts } = parseFeed(payloads);
+        if (knownPostTimes?.length && posts.filter((p) => knownPostTimes.includes(p.postedAt)).length >= STOP_AFTER_KNOWN) {
+          stoppedBecause = 'known';
+          break;
+        }
+        if (minPostedAt && posts.filter((p) => p.postedAt < minPostedAt).length >= STOP_AFTER_OLD) {
+          stoppedBecause = 'old';
+          break;
+        }
       }
       if (scrolls === MAX_SCROLLS) break;
       await page.mouse.wheel(0, 2500);
