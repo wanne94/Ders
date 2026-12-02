@@ -23,14 +23,14 @@ const graphqlFeed = (...times) => times.map((time) => JSON.stringify({
 })).join('\n');
 
 // Lažni browser: samo ono što collectBrowser dira na Playwright stranici
-function fakeBrowser({ wallAfter = Infinity, graphqlStatus = 200, failBody = false, hangBody = false, feedTimes = null } = {}) {
+function fakeBrowser({ redirectTo = null, wallAfter = Infinity, graphqlStatus = 200, failBody = false, hangBody = false, feedTimes = null } = {}) {
   const state = { scrolls: 0, closed: false };
   let onResponse;
   const hidden = { first: () => hidden, isVisible: async () => false };
   const page = {
     on: (_, handler) => { onResponse = handler; },
-    goto: async () => ({ status: () => 200, url: () => PAGE, text: async () => 'dokument' }),
-    url: () => PAGE,
+    goto: async () => ({ status: () => 200, url: () => redirectTo || PAGE, text: async () => 'dokument' }),
+    url: () => redirectTo || PAGE,
     waitForTimeout: async () => {},
     getByRole: () => hidden,
     locator: (selector) => ({ first: () => ({ isVisible: async () => selector.includes('pass') && state.scrolls >= wallAfter }) }),
@@ -55,6 +55,14 @@ describe('collectBrowser', () => {
     expect(result.stoppedBecause).toBe('maxScrolls');
     expect(state.scrolls).toBe(4);
     expect(result.payloads.map((p) => p.body)).toEqual(['dokument', 'odgovor-1', 'odgovor-2', 'odgovor-3', 'odgovor-4']);
+    expect(state.closed).toBe(true);
+  });
+
+  test('preusmjerenje na /login/ staje odmah, bez skrolanja', async () => {
+    const { browser, state } = fakeBrowser({ redirectTo: 'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Fprimjer' });
+    const result = await collectBrowser(browser, PAGE);
+    expect(result.stoppedBecause).toBe('login');
+    expect(state.scrolls).toBe(0);
     expect(state.closed).toBe(true);
   });
 

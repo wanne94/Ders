@@ -21,6 +21,8 @@ function assertNotBlocked({ status, url }) {
   if (/\/(checkpoint|captcha)(\/|\?|$)/.test(new URL(url).pathname)) throw new BlockedError(`Checkpoint ili CAPTCHA: ${url}`);
 }
 
+const isLoginRedirect = (url) => /^\/login(\/|\?|$)/.test(new URL(url).pathname);
+
 const isVisible = (locator) => locator.isVisible().catch(() => false);
 
 // knownPostTimes: vremena objava iz prošlog pokretanja; minPostedAt: starije objave nikoga ne zanimaju.
@@ -62,6 +64,8 @@ async function collectBrowser(browser, pageUrl, { captureTimeoutMs = CAPTURE_TIM
     const response = await page.goto(pageUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     assertNotBlocked({ status: response.status(), url: response.url() });
     payloads.unshift({ type: 'html', body: await response.text() });
+    // FB sa nekih IP adresa (npr. VPS) cijelu stranicu preusmjeri na /login/; skrolanje tu nema smisla
+    if (isLoginRedirect(page.url())) return { payloads, stoppedBecause: 'login', captureErrors };
     await page.waitForTimeout(5000);
 
     let stoppedBecause = 'maxScrolls';

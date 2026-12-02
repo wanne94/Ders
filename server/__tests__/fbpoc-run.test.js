@@ -47,6 +47,14 @@ describe('runPage', () => {
     expect(result.errors).toHaveLength(1);
   });
 
+  test('preusmjerenje na login daje jasnu grešku umjesto "0 objava"', async () => {
+    const browser = async () => ({ payloads: [], stoppedBecause: 'login' });
+    const result = await runPage(PAGE, null, { browser });
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual(['Facebook preusmjerio na prijavu (login)']);
+    expect(result.stoppedBecause).toBe('login');
+  });
+
   test('neparsirani dijelovi i nesnimljeni odgovori daju upozorenja', async () => {
     const result = await runPage(PAGE, null, {
       browser: async () => ({ payloads: [feed(100), { type: 'graphql', body: '{loše' }], stoppedBecause: 'wall', captureErrors: 2 })

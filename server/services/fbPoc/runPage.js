@@ -18,7 +18,8 @@ async function runPage(pageUrl, seenPostTimes, deps) {
     stoppedBecause = collected.stoppedBecause;
     const parsed = parseFeed(collected.payloads);
     posts = parsed.posts.map((post) => ({ ...post, url: post.url && normalizeSourceUrl(post.url) }));
-    if (!posts.length) errors.push('Browser: 0 objava');
+    if (stoppedBecause === 'login') errors.push('Facebook preusmjerio na prijavu (login)');
+    else if (!posts.length) errors.push('Browser: 0 objava');
     if (parsed.unparsed) warnings.push(`Neparsiranih dijelova: ${parsed.unparsed}`);
     if (collected.captureErrors) warnings.push(`Nesnimljenih odgovora: ${collected.captureErrors}`);
   } catch (error) {
