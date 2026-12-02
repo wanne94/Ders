@@ -143,4 +143,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, settings, readRuns };
+module.exports = { parseArgs, settings, readRuns, remote, sarajevoTime };

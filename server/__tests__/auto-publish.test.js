@@ -8,7 +8,7 @@ const { run } = require('../services/autoPublish/run');
 
 const NOW = { date: '2026-12-01', time: '08:40' };
 const extracted = (over = {}) => ({
-  isLecture: true, cancelled: false, conflict: false, confidence: 0.95, title: 'Pohod na Tebuk (3. dio)',
+  isLecture: true, cancelled: false, conflict: false, dateOnPoster: true, confidence: 0.95, title: 'Pohod na Tebuk (3. dio)',
   daijaName: 'Mirnes Škrijelj', date: '2026-12-07', time: '19:00', afterPrayer: null, city: 'Ilidža',
   address: 'Trg 22. aprila', organizationName: 'Udruženje Krug', recurring: false, notes: '', ...over
 });
@@ -44,6 +44,7 @@ describe('decide', () => {
     ['ponavljajući termin', { recurring: true }, {}],
     ['tekst i plakat se ne slažu', { conflict: true }, {}],
     ['nema plakata', {}, { hasImage: false }],
+    ['datum nije na plakatu', { dateOnPoster: false }, {}],
     ['tekst spominje otkazivanje', {}, { text: 'Predavanje se OTKAZUJE' }]
   ])('čeka admina: %s', (_, over, extra) => {
     const result = decide(ctx({ extracted: extracted(over), ...extra }));

@@ -39,7 +39,7 @@ async function remoteMain(payload) {
     if (await ScrapedLecture.exists({ sourceUrl: post.sourceUrl })) return { status: 'exists' };
     const date = new Date(`${e.date}T00:00:00.000Z`);
     const city = e.city || org?.city || '';
-    if (action === 'publish') {
+    if (action === 'publish' && e.title) {
       const sameDay = await Lecture.find({ date, city }).select('title').lean();
       if (sameDay.some((l) => (l.title || '').toLowerCase() === e.title.toLowerCase())) return { status: 'exists' };
     }

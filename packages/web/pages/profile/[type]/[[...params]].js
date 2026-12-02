@@ -93,7 +93,12 @@ const resolveHeldLecturesCount = (entity) => {
   return null;
 };
 
-const ProfilePage = () => {
+const toIsoOrNull = (v) => {
+  const d = new Date(v);
+  return isNaN(d) ? null : d.toISOString();
+};
+
+const ProfilePageContent = () => {
   const router = useRouter();
   const { type, params } = router.query;
   
@@ -668,7 +673,7 @@ const ProfilePage = () => {
             {type === 'lecture' && (
               <>
                 <meta property="og:image:alt" content={`${profile.title} - Predavanje`} />
-                <meta property="event:start_time" content={new Date(profile.date).toISOString()} />
+                {toIsoOrNull(profile.date) && <meta property="event:start_time" content={toIsoOrNull(profile.date)} />}
                 {profile.address && <meta property="og:locality" content={profile.city} />}
                 {profile.organizationName && <meta property="og:see_also" content={profile.organizationName} />}
               </>
@@ -685,8 +690,8 @@ const ProfilePage = () => {
               <>
                 <meta itemProp="name" content={profile.title} />
                 <meta itemProp="description" content={getPageDescription()} />
-                <meta itemProp="startDate" content={new Date(profile.date).toISOString()} />
-                <meta itemProp="endDate" content={new Date(profile.date).toISOString()} />
+                {toIsoOrNull(profile.date) && <meta itemProp="startDate" content={toIsoOrNull(profile.date)} />}
+                {toIsoOrNull(profile.date) && <meta itemProp="endDate" content={toIsoOrNull(profile.date)} />}
                 <meta itemProp="location" content={`${profile.address}, ${profile.city}`} />
                 {profile.daijaName && <meta itemProp="performer" content={profile.daijaName} />}
                 {profile.organizationName && <meta itemProp="organizer" content={profile.organizationName} />}
@@ -1573,6 +1578,12 @@ const ProfilePage = () => {
       </PageLayout>
     </>
   );
+};
+
+// Remount po ruti: svježe stanje pri promjeni tipa/id-a (nema rendera s tuđim profilom)
+const ProfilePage = () => {
+  const { query } = useRouter();
+  return <ProfilePageContent key={`${query.type}-${query.params?.[0]}`} />;
 };
 
 export default ProfilePage;

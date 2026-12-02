@@ -18,8 +18,29 @@ Uključeno 2026-11-30. **Radi s lokalnog računara.** Prelazak na VPS 2026-12-01
 35 8,20 * * * cd <repo> && /usr/bin/flock -n /tmp/ders-auto-publish.lock /usr/bin/timeout 20m <node> server/scripts/auto-publish.js --confirm >> server/scripts/auto-publish-state/cron.log 2>&1 # ders-auto-publish
 ```
 
+## Uvoz prošlih predavanja (backfill)
+
+Jednokratni uvoz predavanja koja su već prošla: Telegram historija (`t.me/s/<kanal>?before=<id>`) i FB objave koje već leže u `server/scripts/fb-poc-output/run-*.json`. Nema novog FB skrolanja. Ista pravila kao kod redovne objave: jasne najave se objavljuju, nejasne idu na `/admin/scraped`.
+
+```bash
+# uzorak, dry-run (Claude API se plaća)
+node server/scripts/backfill-past.js --from=2026-10-01 --limit=30 <kanal>...
+# upis, pod istim lockom kao cron
+flock -n /tmp/ders-auto-publish.lock node server/scripts/backfill-past.js --from=2026-10-01 --confirm <kanal>...
+```
+
+- Opcije: `--from` (obavezno), `--confirm`, `--limit=<n>`, `--max=<n>` (samostalne objave, default 300). Kanali su argumenti, kao kod `tg-poc.js`.
+- Stanje: `server/scripts/auto-publish-state/backfill-state.json`. Živi `state.json` se ne čita i ne mijenja. Ponovno pokretanje nastavlja gdje je stalo.
+- **Zaustavljanje:** isti `STOP` fajl u folderu stanja.
+- Prije `--confirm` napraviti ručni backup na produkciji (`bash /root/backup-ders.sh`), jer se upisuju slike.
+- Otkazana prošla predavanja idu na pregled s naslovom `OTKAZANO:`; na pregledu ih odbiti.
+
 ## Pravila rada
 
+- Datum ili dan: samo s plakata. Samo dan (npr. "u srijedu") znači prvi takav dan od datuma objave.
+- Ni datum ni dan na plakatu: ručni pregled.
+- Sat ili namaz ("u 20h", "nakon jacije"): s plakata, a ako ga tamo nema, iz teksta objave.
+- Ako se plakat i tekst razlikuju: vrijedi plakat, a predavanje ide na ručni pregled.
 - Jasne najave objavljuju se same. Nejasne čekaju na `https://ders.ba/admin/scraped`, s razlogom u napomeni. Pravila su u `server/services/autoPublish/decide.js`.
 - Naslov `OTKAZANO: ...` na čekanju: **ne odobravati** (nastalo bi novo predavanje), nego ručno provjeriti postojeće. Skripta ne mijenja i ne briše predavanja. Otkazivanje objavljeno nakon početka termina se preskače.
 - Telegram kandidati u adminu nose oznaku "FB objava" (model na produkciji nema TG izvor); link vodi na `t.me`.

@@ -52,8 +52,11 @@ function compare({ extracted, daija, org, lectures }) {
   return related ? 'related' : 'none';
 }
 
-function decide({ extracted, text, daija, org, hasImage, lectures, now }) {
+// relaxed (samo uvoz prošlih predavanja): bez teme, vremena i predavača iz baze se ipak objavljuje;
+// "Halka Kur'ana" se objavljuje i bez predavača i kao ponavljajući termin
+function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false }) {
   const e = extracted;
+  const halka = relaxed && /halk/i.test(e.title || '');
   const cancelled = e.cancelled || CANCEL_WORDS.test(text || '');
   const skip = (reason) => ({ action: 'skip', reasons: [reason] });
   if (!e.isLecture && !e.cancelled) return skip('nije najava predavanja');
@@ -67,15 +70,16 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now }) {
     [cancelled, 'moguće otkazivanje ili pomjeranje termina'],
     [match !== 'none' && (cancelled || match === 'related'), 'na isti datum već postoji predavanje iste organizacije ili predavača'],
     [e.conflict, 'tekst i plakat se ne slažu'],
-    [e.recurring, 'ponavljajući termin'],
+    [e.recurring && !halka, 'ponavljajući termin'],
     [!(e.confidence >= MIN_CONFIDENCE), 'mala sigurnost prepoznavanja'],
-    [!e.title, 'nema teme'],
-    [!daija, e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
+    [!relaxed && !e.title, 'nema teme'],
+    [!daija && !(relaxed && (e.daijaName || halka)), e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
     [!e.city && !org?.city, 'nema grada'],
-    [!e.time && !e.afterPrayer, 'nema vremena'],
+    [!relaxed && !e.time && !e.afterPrayer, 'nema vremena'],
     [e.date === now.date && !e.time && now.time >= '12:00', 'današnji termin bez satnice, možda je već počeo'],
     [!org && !e.organizationName, 'nema organizatora'],
-    [!hasImage, 'nema plakata']
+    [!hasImage, 'nema plakata'],
+    [hasImage && !e.dateOnPoster, 'ni datum ni dan nisu na plakatu']
   ].filter(([bad]) => bad).map(([, reason]) => reason);
 
   return { action: reasons.length ? 'review' : 'publish', reasons };

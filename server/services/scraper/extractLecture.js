@@ -13,6 +13,7 @@ const properties = {
   title: { type: 'string', description: 'tema predavanja; ako teme nema, a plakat ima naslov poput "Seminar", napiši taj naslov; inače prazno' },
   daijaName: { ...nullableString, description: 'ime i prezime predavača u nominativu' },
   date: { ...nullableString, description: 'datum održavanja YYYY-MM-DD' },
+  dateOnPoster: { type: 'boolean', description: 'true samo ako na plakatu (slici) piše datum održavanja ili dan u sedmici, npr. "u srijedu"; false ako plakata nema ili je datum ili dan naveden samo u tekstu objave' },
   time: { ...nullableString, description: 'vrijeme početka HH:mm (24h, lokalno); null ako je navedeno samo opisno, npr. "poslije jacije"' },
   afterPrayer: {
     anyOf: [{ type: 'string', enum: Object.keys(PRAYERS) }, { type: 'null' }],
@@ -35,6 +36,8 @@ Za otkazano ili pomjereno predavanje popuni datum i ostale podatke termina na ko
 Halke (npr. halka Kur'ana ili tefsira) i seminari s najavljenim terminom također se računaju kao predavanje.
 Izvještaji o već održanim predavanjima, čestitke, humanitarne akcije, kursevi s upisom i slično nisu predavanje.
 Relativne datume ("u petak", "sutra") računaj od datuma objave. Ako godina nije napisana, uzmi prvu takvu godinu od datuma objave.
+Ako na plakatu nema datuma, nego samo dan u sedmici (npr. "u srijedu"), date je prvi takav dan od datuma objave.
+Satnicu ili namaz ("u 20h", "nakon jacije") uzmi s plakata, a ako ih na njemu nema, iz teksta objave.
 Ako objava navodi samo ponavljanje ("svakog petka"), a ne najavljuje određen termin, ostavi date null i ne računaj sljedeći takav dan. "Ovog petka" je određen termin.
 Vremena su po Sarajevu (Europe/Sarajevo); polje "Početak (UTC)" preračunaj u lokalno vrijeme.
 Ako je predavač na listi poznatih daija, napiši ime tačno kao na listi.
@@ -64,6 +67,7 @@ function cleanExtraction(raw) {
     title: numberParts(text(raw.title)).slice(0, 120),
     daijaName: text(raw.daijaName),
     date: isValidDate(raw.date) ? raw.date : null,
+    dateOnPoster: raw.dateOnPoster === true,
     time: cleanTime(raw.time),
     afterPrayer: !cleanTime(raw.time) && Object.hasOwn(PRAYERS, raw.afterPrayer) ? raw.afterPrayer : null,
     city: text(raw.city),

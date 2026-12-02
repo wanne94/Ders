@@ -81,4 +81,40 @@ async function runAll({ channels, outDir, fetchFn = fetch, pauseMs = 2000, timeo
   return { ...run, file };
 }
 
-module.exports = { channelName, parsePosts, runAll };
+// Historija kanala stranicu po stranicu (?before=<najmanji id>) do objave starije od sinceSec
+async function fetchHistory(channel, sinceSec, { fetchFn = fetch, pauseMs = 1500, timeoutMs = 30000, maxPages = 200 } = {}) {
+  const posts = new Map();
+  let before = null;
+  let error = null;
+  let blocked = false;
+  for (let page = 0; page < maxPages; page++) {
+    if (page) await sleep(pauseMs);
+    let batch;
+    try {
+      const response = await fetchFn(`https://t.me/s/${channel}${before ? `?before=${before}` : ''}`, { signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status === 403 || response.status === 429) {
+        blocked = true;
+        error = `HTTP ${response.status}`;
+        break;
+      }
+      if (response.status !== 200) {
+        error = `HTTP ${response.status}`;
+        break;
+      }
+      batch = parsePosts(await response.text());
+    } catch (caught) {
+      error = caught.message;
+      break;
+    }
+    if (!batch.length) break;
+    batch.forEach((p) => posts.set(p.id, p));
+    const lowest = Math.min(...batch.map((p) => Number(p.id.split('/').pop())));
+    // Bez napretka bi petlja ostala na istoj stranici
+    if (before !== null && lowest >= before) break;
+    before = lowest;
+    if (batch.some((p) => p.postedAt < sinceSec) || lowest <= 1) break;
+  }
+  return { channel, posts: [...posts.values()].filter((p) => p.postedAt >= sinceSec), blocked, error };
+}
+
+module.exports = { channelName, parsePosts, runAll, fetchHistory };

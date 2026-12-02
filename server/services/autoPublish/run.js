@@ -2,7 +2,7 @@
 const { matchDaija } = require('../scraper/matchDaija');
 const { decide, findOrg } = require('./decide');
 
-async function run({ posts, snapshot, deps, confirm, now, maxPublish }) {
+async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed }) {
   const lectures = [...snapshot.lectures];
   const known = new Set(snapshot.sourceUrls);
   const items = [];
@@ -29,7 +29,7 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish }) {
         ? findOrg({ pageUrl: null, name: extracted.organizationName }, snapshot.orgs)
         : pageOrg;
       const daija = matchDaija(extracted.daijaName, snapshot.daije);
-      let { action, reasons } = decide({ extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now });
+      let { action, reasons } = decide({ extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed });
 
       if (action === 'publish' && published >= maxPublish) {
         action = 'review';
