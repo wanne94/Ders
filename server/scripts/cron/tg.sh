@@ -19,4 +19,5 @@ exec node server/scripts/tg-poc.js \
   fokuszenica \
   udruzenjeprijatelj \
   oumurabitun \
+  amberkakanj \
   "$@"

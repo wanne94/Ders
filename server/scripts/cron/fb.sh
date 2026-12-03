@@ -17,6 +17,7 @@ exec node server/scripts/fb-poc.js \
   'https://www.facebook.com/share/17JLWrLfs7' \
   'https://www.facebook.com/udruzenjeAlternativa' \
   'https://www.facebook.com/Ambre.Kakanj' \
+  'https://www.facebook.com/profile.php?id=61576565128198' \
   'https://www.facebook.com/murabitun.zenica' \
   'https://www.facebook.com/ElifKalesija' \
   'https://www.facebook.com/ug.zora.lukavac' \

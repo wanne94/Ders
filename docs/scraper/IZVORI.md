@@ -4,7 +4,7 @@ Preuzeto 2026-11-30 s `https://hajnaders.ba/api/organizatori` (stranica https://
 
 **Samo popis.** Scraper ga ne koristi. Linkovi nisu otvarani ni provjereni, a dozvola za dohvat nije potvrđena.
 
-Organizatora: 39. Facebook: 30, Telegram: 18, Instagram: 4, web: 1. Bez ijednog linka: 0.
+Organizatora: 40. Facebook: 31, Telegram: 19, Instagram: 4, web: 1. Bez ijednog linka: 0.
 
 | Organizator | Grad | Facebook | Telegram | Instagram | Web |
 |---|---|---|---|---|---|
@@ -23,7 +23,7 @@ Organizatora: 39. Facebook: 30, Telegram: 18, Instagram: 4, web: 1. Bez ijednog 
 | UG Alternativa | Ilidža | <https://www.facebook.com/udruzenjeAlternativa> | — | — | — |
 | Udruženje MISK Ilijaš | Ilijaš | — | <https://t.me/Ehlenbikum> | — | — |
 | Sultan | Jajce | — | <https://t.me/sultanjajce> | — | — |
-| Amber | Kakanj | <https://www.facebook.com/Ambre.Kakanj> | — | — | — |
+| Amber | Kakanj | <https://www.facebook.com/Ambre.Kakanj> | <https://t.me/amberkakanj> | — | — |
 | O.U. Murabitun | Kakanj | <https://www.facebook.com/murabitun.zenica/> | <https://t.me/oumurabitun> | — | <https://www.youtube.com/OUMurabitun> |
 | Elif | Kalesija | <https://www.facebook.com/ElifKalesija> | — | — | — |
 | OU Palma | Kladanj | — | <https://t.me/oupalma> | — | — |
@@ -39,6 +39,7 @@ Organizatora: 39. Facebook: 30, Telegram: 18, Instagram: 4, web: 1. Bez ijednog 
 | O.U. Radost - Srebrenik | Srebrenik | <https://www.facebook.com/radost.srebrenik> | <https://t.me/radost_srebrenik> | <https://www.instagram.com/radost.srebrenik/?hl=en> | — |
 | Divan Tuzla | Tuzla | — | <https://t.me/ugdivan> | — | — |
 | OAZA Tuzla | Tuzla | <https://facebook.com/ugoazatuzla> | — | <https://instagram.com/oazatuzla> | — |
+| Sabikun | Vareš | <https://www.facebook.com/profile.php?id=61576565128198> | — | — | — |
 | Udruženje Kutubhana - Visoko | Visoko | <https://www.facebook.com/udruzenje.kutubhana> | <https://t.me/udruzenje_kutubhana_visoko> | — | — |
 | Udruženje Sebilj | Visoko | <https://www.facebook.com/sebiljvisoko> | <https://t.me/udruzenjesebilj> | — | — |
 | Udruženje Tempo Vogošća | Vogošća | <https://www.facebook.com/share/1ACuhWAeJy/?mibextid=wwXIfr> | — | — | — |
