@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
+import Link from 'next/link';
 import {
   Box,
   Typography,
@@ -28,6 +29,13 @@ import {
 import PageLayout from '@/components/PageLayout';
 import { jwtDecode } from 'jwt-decode';
 import { predavanjaService, daijeService, udruzenjaService } from '@/services';
+import api from '@/utils/axiosConfig';
+
+const scrapedLabel = (n) => {
+  if (n % 10 === 1 && n % 100 !== 11) return 'uvezeno predavanje';
+  if ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) return 'uvezena predavanja';
+  return 'uvezenih predavanja';
+};
 
 const AdminPanel = () => {
   const router = useRouter();
@@ -37,7 +45,8 @@ const AdminPanel = () => {
   const [stats, setStats] = useState({
     lectures: { total: 0, approved: 0, pending: 0, cancelled: 0 },
     daije: { total: 0, approved: 0, pending: 0 },
-    organizations: { total: 0, approved: 0, pending: 0 }
+    organizations: { total: 0, approved: 0, pending: 0 },
+    scraped: 0
   });
 
   useEffect(() => {
@@ -73,10 +82,17 @@ const AdminPanel = () => {
         setLoading(true);
         
         // Fetch all data
-        const [lectures, daije, organizations] = await Promise.all([
+        const [lectures, daije, organizations, scraped] = await Promise.all([
           predavanjaService.getAllPredavanjaForAdmin(),
           daijeService.getAllDaije(),
-          udruzenjaService.getAllUdruzenja()
+          udruzenjaService.getAllUdruzenja(),
+          // Vlastiti catch: greška scrapera ne smije sakriti ostale statistike
+          api.get('/scraped-lectures')
+            .then(({ data }) => data.length)
+            .catch((error) => {
+              console.error('Error fetching scraped lectures:', error);
+              return 0;
+            })
         ]);
 
         // Calculate stats for lectures
@@ -104,7 +120,8 @@ const AdminPanel = () => {
         setStats({
           lectures: lectureStats,
           daije: daijeStats,
-          organizations: orgStats
+          organizations: orgStats,
+          scraped
         });
       } catch (error) {
         console.error('Error fetching stats:', error);
@@ -286,9 +303,10 @@ const AdminPanel = () => {
                       </Button>
                       <Button 
                         variant="outlined" 
+                        color={stats.scraped > 0 ? 'warning' : 'primary'}
                         onClick={() => handleNavigate('/admin/scraped')}
                       >
-                        Uvezena sa FB/IG
+                        Uvezena sa FB/IG{stats.scraped > 0 && ` (${stats.scraped})`}
                       </Button>
                       {stats.lectures.pending > 0 && (
                         <Button 
@@ -356,7 +374,7 @@ const AdminPanel = () => {
             </Paper>
 
             {/* Pending Items Alert */}
-            {(stats.lectures.pending > 0 || stats.daije.pending > 0 || stats.organizations.pending > 0) && (
+            {(stats.lectures.pending > 0 || stats.daije.pending > 0 || stats.organizations.pending > 0 || stats.scraped > 0) && (
               <Alert severity="warning" sx={{ mt: 3 }}>
                 <Typography variant="body1">
                   Imate stavke koje čekaju odobrenje:
@@ -375,6 +393,14 @@ const AdminPanel = () => {
                   {stats.organizations.pending > 0 && (
                     <Typography variant="body2">
                       • {stats.organizations.pending} udruženja na čekanju
+                    </Typography>
+                  )}
+                  {stats.scraped > 0 && (
+                    <Typography variant="body2">
+                      •{' '}
+                      <Link href="/admin/scraped">
+                        {stats.scraped} {scrapedLabel(stats.scraped)} iz scrapera
+                      </Link>
                     </Typography>
                   )}
                 </Box>

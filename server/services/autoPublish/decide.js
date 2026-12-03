@@ -52,7 +52,7 @@ function compare({ extracted, daija, org, lectures }) {
   return related ? 'related' : 'none';
 }
 
-// relaxed (samo uvoz prošlih predavanja, termini prije `before`): bez teme, vremena i predavača iz baze
+// relaxed (samo uvoz prošlih predavanja, termini prije `before`): bez vremena i predavača iz baze
 // se ipak objavljuje; "Halka Kur'ana" poznate organizacije i bez predavača i kao ponavljajući termin
 function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false }) {
   const e = extracted;
@@ -74,7 +74,6 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
     [e.conflict, 'tekst i plakat se ne slažu'],
     [e.recurring && !halka, 'ponavljajući termin'],
     [!(e.confidence >= MIN_CONFIDENCE), 'mala sigurnost prepoznavanja'],
-    [!relaxed && !e.title, 'nema teme'],
     [!daija && !(relaxed && (e.daijaName || (halka && org))), e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
     [rejectedDaija, `predavač "${e.daijaName}" je ranije odbijen`],
     [!e.city && !org?.city, 'nema grada'],

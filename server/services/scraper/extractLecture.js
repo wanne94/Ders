@@ -10,7 +10,7 @@ const nullableString = { anyOf: [{ type: 'string' }, { type: 'null' }] };
 const properties = {
   isLecture: { type: 'boolean', description: 'true samo ako objava najavljuje predavanje/ders/tribinu na koju se može doći ili ga pratiti uživo' },
   confidence: { type: 'number', description: 'sigurnost procjene od 0 do 1' },
-  title: { type: 'string', description: 'tema predavanja; ako teme nema, a plakat ima naslov poput "Seminar", napiši taj naslov; inače prazno' },
+  title: { type: 'string', description: 'tema predavanja; ako teme nema, napiši naslov s plakata, npr. "Predavanje", "Ders" ili "Seminar"' },
   daijaName: { ...nullableString, description: 'ime i prezime predavača u nominativu' },
   date: { ...nullableString, description: 'datum održavanja YYYY-MM-DD' },
   dateOnPoster: { type: 'boolean', description: 'true samo ako na plakatu (slici) piše datum održavanja ili dan u sedmici, npr. "u srijedu"; false ako plakata nema ili je datum ili dan naveden samo u tekstu objave' },
@@ -64,7 +64,7 @@ function cleanExtraction(raw) {
   return {
     isLecture: raw.isLecture === true,
     confidence: Math.min(1, Math.max(0, Number(raw.confidence) || 0)),
-    title: numberParts(text(raw.title)).slice(0, 120),
+    title: numberParts(text(raw.title)).slice(0, 120) || 'Predavanje',
     daijaName: text(raw.daijaName),
     date: isValidDate(raw.date) ? raw.date : null,
     dateOnPoster: raw.dateOnPoster === true,

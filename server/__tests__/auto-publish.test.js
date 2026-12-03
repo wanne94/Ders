@@ -3,6 +3,7 @@ const fs = require('fs');
 const os = require('os');
 const { settings, readRuns } = require('../scripts/auto-publish');
 const { decide, findOrg } = require('../services/autoPublish/decide');
+const { cleanExtraction } = require('../services/scraper/extractLecture');
 const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
 const { run } = require('../services/autoPublish/run');
 
@@ -37,7 +38,6 @@ describe('decide', () => {
 
   test.each([
     ['nepoznat predavač', {}, { daija: null }],
-    ['nema teme', { title: '' }, {}],
     ['nema grada', { city: '' }, {}],
     ['nema vremena', { time: '' }, {}],
     ['mala sigurnost', { confidence: 0.6 }, {}],
@@ -50,6 +50,12 @@ describe('decide', () => {
     const result = decide(ctx({ extracted: extracted(over), ...extra }));
     expect(result.action).toBe('review');
     expect(result.reasons.length).toBeGreaterThan(0);
+  });
+
+  test('najava bez teme dobija naslov "Predavanje" i objavljuje se', () => {
+    const cleaned = cleanExtraction(extracted({ title: '  ' }));
+    expect(cleaned.title).toBe('Predavanje');
+    expect(decide(ctx({ extracted: cleaned }))).toEqual({ action: 'publish', reasons: [] });
   });
 
   test('današnji termin bez satnice poslije podne čeka admina, ujutro se objavljuje', () => {
