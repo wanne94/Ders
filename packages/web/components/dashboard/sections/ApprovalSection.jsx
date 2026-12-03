@@ -1,15 +1,18 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import DataSection from './DataSection';
+import ScrapedCandidates from '../ScrapedCandidates';
 import { filterData } from '@/utils/dashboardFilters';
 
 /**
  * Approval section component for dashboard
- * Displays pending daije and organizations waiting for approval
+ * Displays scraped lecture candidates, pending daije and organizations waiting for approval
  */
 const ApprovalSection = ({
   daije,
   organizations,
+  scrapedLectures = [],
+  onScrapedDone,
   searchQueries,
   handleSearchChange,
   setFiltersOpen,
@@ -39,10 +42,19 @@ const ApprovalSection = ({
     activeFilters
   );
 
-  const hasNoPendingItems = pendingDaije.length === 0 && pendingOrganizations.length === 0;
+  const hasNoPendingItems = scrapedLectures.length === 0 && pendingDaije.length === 0 && pendingOrganizations.length === 0;
 
   return (
     <>
+      {scrapedLectures.length > 0 && (
+        <ScrapedCandidates
+          candidates={scrapedLectures}
+          daije={daije || []}
+          organizations={organizations || []}
+          onDone={onScrapedDone}
+        />
+      )}
+
       {pendingDaije.length > 0 && (
         <DataSection
           title="Daije za odobrenje"

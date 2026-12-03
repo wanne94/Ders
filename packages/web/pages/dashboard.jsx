@@ -593,6 +593,23 @@ const Dashboard = () => {
     closeDialog(`add${type.charAt(0).toUpperCase() + type.slice(1)}`);
   }, [showSnackbar, closeDialog, getTypeDisplayName]);
 
+  const handleScrapedDone = useCallback(async (id, action) => {
+    setData(prev => ({
+      ...prev,
+      scrapedLectures: prev.scrapedLectures.filter(c => c._id !== id)
+    }));
+    showSnackbar(action === 'approve' ? 'Predavanje je objavljeno.' : 'Kandidat je odbijen.');
+
+    if (action !== 'approve') return;
+    // Bez fetchData(): njegov spinner bi poništio izmjene na ostalim karticama
+    try {
+      const lectures = await predavanjaService.getAllPredavanjaForAdmin();
+      if (Array.isArray(lectures)) setData(prev => ({ ...prev, lectures }));
+    } catch (error) {
+      console.error('Error refreshing lectures:', error);
+    }
+  }, [setData, showSnackbar]);
+
   const handleArchiveSuggestion = useCallback(async (suggestion) => {
     try {
       await axiosInstance.patch(`/suggestions/${suggestion._id}`, { status: 'archived' });
@@ -806,6 +823,8 @@ const Dashboard = () => {
           <ApprovalSection
             daije={data.daije}
             organizations={data.organizations}
+            scrapedLectures={data.scrapedLectures}
+            onScrapedDone={handleScrapedDone}
             {...commonSectionProps}
           />
         );
@@ -960,7 +979,8 @@ const Dashboard = () => {
               onQuickAdd={handleQuickAdd}
               pendingCount={
                 (data.daije || []).filter(d => d.status === 'pending').length +
-                (data.organizations || []).filter(o => o.status === 'pending').length
+                (data.organizations || []).filter(o => o.status === 'pending').length +
+                (data.scrapedLectures || []).length
               }
               pendingSuggestionsCount={counts.pendingSuggestions}
               approvalToggles={approvalSettings}

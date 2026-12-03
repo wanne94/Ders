@@ -47,6 +47,9 @@ const DataSection = ({
   handleBulkDelete,
   showRejectionReason = false
 }) => {
+  // Lecture model nema polje status, pa se za dersove ne prikazuje
+  const hasStatus = !['lecture', 'lectures'].includes(type);
+
   return (
     <Box sx={{ mb: 4, width: '100%' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
@@ -83,11 +86,11 @@ const DataSection = ({
           onDuplicate={handleDuplicate}
           onCancel={(type === 'lecture' || type === 'lectures') && isAdmin ? handleCancelLecture : undefined}
           onStatusChange={isAdmin ? (item, newStatus) => handleStatusChange(item, newStatus, type) : undefined}
-          onBulkStatusChange={isAdmin ? handleBulkStatusChange : undefined}
+          onBulkStatusChange={isAdmin && hasStatus ? handleBulkStatusChange : undefined}
           onBulkDelete={canDelete ? handleBulkDelete : undefined}
           hideActions={!isAdmin}
           showActions={true}
-          showStatus={true}
+          showStatus={hasStatus}
           showRejectionReason={showRejectionReason}
         />
       )}

@@ -18,6 +18,7 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
     daije: [],
     organizations: [],
     suggestions: [],
+    scrapedLectures: [],
     archivedSuggestions: [],
     suggestionsCount: { total: 0, pending: 0, approved: 0, rejected: 0 },
     cancellationReports: { total: 0, pending: 0, autoCancelled: 0, manuallyCancelled: 0, lectures: [] }
@@ -81,6 +82,11 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
           axiosInstance.get('/lectures/admin/cancellation-reports').then(res => res.data).catch(err => {
             console.error('Error fetching cancellation reports:', err);
             return { total: 0, pending: 0, autoCancelled: 0, manuallyCancelled: 0, lectures: [] };
+          }),
+          // Samo admin/super_admin; moderator dobije 403 pa ostaje prazna lista
+          axiosInstance.get('/scraped-lectures').then(res => res.data).catch(err => {
+            console.error('Error fetching scraped lectures:', err);
+            return [];
           })
         );
       } else {
@@ -94,12 +100,13 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
           Promise.resolve([]), // suggestions
           Promise.resolve([]), // archived suggestions
           Promise.resolve({ total: 0, pending: 0, approved: 0, rejected: 0 }), // suggestions count
-          Promise.resolve({ total: 0, pending: 0, autoCancelled: 0, manuallyCancelled: 0, lectures: [] }) // cancellation reports
+          Promise.resolve({ total: 0, pending: 0, autoCancelled: 0, manuallyCancelled: 0, lectures: [] }), // cancellation reports
+          Promise.resolve([]) // scraped lectures
         );
       }
 
       console.log('📊 Executing API calls...');
-      const [usersRes, lecturesRes, daijeRes, orgsRes, suggestionsRes, archivedSuggestionsRes, suggestionsCountRes, cancellationReportsRes] = await Promise.all(promises);
+      const [usersRes, lecturesRes, daijeRes, orgsRes, suggestionsRes, archivedSuggestionsRes, suggestionsCountRes, cancellationReportsRes, scrapedRes] = await Promise.all(promises);
 
       console.log('📊 API responses received:');
       console.log('📊 Users:', usersRes);
@@ -125,6 +132,7 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
         daije: Array.isArray(daijeRes) ? daijeRes : [],
         organizations: Array.isArray(orgsRes) ? orgsRes : [],
         suggestions: suggestionsData,
+        scrapedLectures: Array.isArray(scrapedRes) ? scrapedRes : [],
         archivedSuggestions: archivedSuggestionsData,
         suggestionsCount: suggestionsCountRes || { total: 0, pending: 0, approved: 0, rejected: 0 },
         cancellationReports: cancellationReportsRes || { total: 0, pending: 0, autoCancelled: 0, manuallyCancelled: 0, lectures: [] }
