@@ -35,6 +35,7 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
   });
 
   const fetchDataCalledRef = useRef(false);
+  const hasLoadedRef = useRef(false);
 
   const fetchData = useCallback(async () => {
     console.log('📊 Dashboard fetchData: Starting data fetch...');
@@ -42,7 +43,9 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
     console.log('📊 currentUser:', currentUser);
     console.log('📊 token:', !!token);
 
-    setUi(prev => ({ ...prev, isLoading: true, error: null }));
+    // Spinner samo pri prvom učitavanju: pri osvježavanju bi demontirao
+    // kartice kandidata i poništio nespremljene izmjene
+    setUi(prev => ({ ...prev, isLoading: !hasLoadedRef.current, error: null }));
 
     try {
       // Only call admin endpoints if user can access dashboard (moderator, admin, super_admin)
@@ -144,6 +147,7 @@ export const useDashboardData = (canAccessDashboard, currentUser, token, authChe
         pendingSuggestions: suggestionsData.filter(s => s.status !== 'archived').length
       }));
       console.log('📊 Data set successfully');
+      hasLoadedRef.current = true;
       setUi(prev => ({ ...prev, isLoading: false, error: null }));
     } catch (error) {
       console.error('📊 Error fetching dashboard data:', error);

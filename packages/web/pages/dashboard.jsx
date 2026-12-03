@@ -599,16 +599,8 @@ const Dashboard = () => {
       scrapedLectures: prev.scrapedLectures.filter(c => c._id !== id)
     }));
     showSnackbar(action === 'approve' ? 'Predavanje je objavljeno.' : 'Kandidat je odbijen.');
-
-    if (action !== 'approve') return;
-    // Bez fetchData(): njegov spinner bi poništio izmjene na ostalim karticama
-    try {
-      const lectures = await predavanjaService.getAllPredavanjaForAdmin();
-      if (Array.isArray(lectures)) setData(prev => ({ ...prev, lectures }));
-    } catch (error) {
-      console.error('Error refreshing lectures:', error);
-    }
-  }, [setData, showSnackbar]);
+    if (action === 'approve') await fetchData();
+  }, [setData, showSnackbar, fetchData]);
 
   const handleArchiveSuggestion = useCallback(async (suggestion) => {
     try {
