@@ -81,6 +81,26 @@ describe('backfill', () => {
     expect(JSON.parse(fs.readFileSync(path.join(stateDir, 'backfill-state.json'), 'utf8')).seen).toContain('tg:kanal/5');
   });
 
+  test('ime odbijenog predavača ide na pregled i kad je zapisan dvaput', async () => {
+    const out = await backfill({
+      options: { from: '2026-10-01', max: 300, channels: ['kanal'] },
+      runDirs: { fb: dir(), tg: dir() }, stateDir: dir(), transport: null, log: () => {},
+      nowMs: Date.parse('2026-12-01T08:00:00Z'),
+      deps: {
+        fetchHistory: async () => ({ channel: 'kanal', posts: [tgPost], blocked: false, error: null }),
+        remote: async () => ({
+          lectures: [], sourceUrls: [], orgs: [], daije: [],
+          rejectedDaije: [{ name: 'Odbijeni Predavač' }, { name: 'Odbijeni Predavač' }]
+        }),
+        extract: async () => ({
+          isLecture: true, cancelled: false, conflict: false, dateOnPoster: true, confidence: 0.95, title: 'Tema',
+          daijaName: 'Odbijeni Predavač', date: '2026-10-12', time: '19:00', city: 'Sarajevo', recurring: false
+        })
+      }
+    });
+    expect(out.items[0].reasons).toContain('predavač "Odbijeni Predavač" je ranije odbijen');
+  });
+
   test('termin prije --from se preskače', async () => {
     const out = await backfill({
       options: { from: '2026-10-01', max: 300, channels: ['kanal'] },
@@ -109,7 +129,7 @@ describe('decide relaxed (samo backfill)', () => {
   const base = {
     extracted: { isLecture: true, cancelled: false, conflict: false, dateOnPoster: true, confidence: 0.95, title: 'Tema', daijaName: 'Nepoznat Predavač',
       date: '2026-10-12', time: '19:00', afterPrayer: null, city: 'Sarajevo', organizationName: 'Org', recurring: false },
-    text: '', daija: null, org: null, hasImage: true, lectures: [], now: { date: '2026-10-01', time: '00:00' }
+    text: '', daija: null, org: null, hasImage: true, lectures: [], now: { date: '2026-10-01', time: '00:00' }, before: '2026-12-01'
   };
   const withE = (over) => ({ ...base, extracted: { ...base.extracted, ...over } });
 
@@ -126,10 +146,23 @@ describe('decide relaxed (samo backfill)', () => {
 
   test('relaxed: Halka Kur\'ana bez predavača i ponavljajuća se objavljuje, ostalo bez predavača ne', () => {
     const halka = withE({ title: 'Halka Kur\'ana', daijaName: null, recurring: true });
-    expect(decide({ ...halka, relaxed: true }).action).toBe('publish');
+    expect(decide({ ...halka, org: { _id: 'o', name: 'Org' }, relaxed: true }).action).toBe('publish');
+    expect(decide({ ...halka, relaxed: true }).action).toBe('review');
     expect(decide(halka).action).toBe('review');
     expect(decide({ ...withE({ daijaName: null }), relaxed: true }).action).toBe('review');
     expect(decide({ ...withE({ recurring: true }), relaxed: true }).action).toBe('review');
+  });
+
+  test.each(['2026-12-01', '2026-12-20'])('relaxed ne dira današnje i buduće termine: %s', (date) => {
+    expect(decide({ ...withE({ date }), relaxed: true }).action).toBe('skip');
+  });
+
+  test('relaxed bez granice ne objavljuje ništa', () => {
+    expect(decide({ ...base, before: undefined, relaxed: true }).action).toBe('skip');
+  });
+
+  test('odbijen predavač uvijek ide na pregled', () => {
+    expect(decide({ ...base, rejectedDaija: true, relaxed: true }).action).toBe('review');
   });
 
   test('relaxed ne ublažava otkazivanje, grad, sigurnost ni plakat', () => {

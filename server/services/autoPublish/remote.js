@@ -15,10 +15,11 @@ async function remoteMain(payload) {
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   try {
     if (payload.op === 'snapshot') {
-      const [lectures, daije, orgs, scraped] = await Promise.all([
+      const [lectures, daije, rejectedDaije, orgs, scraped] = await Promise.all([
         Lecture.find({ date: { $gte: new Date(`${payload.today}T00:00:00.000Z`) } })
           .select('title date daija organization organizationId city').lean(),
         Daija.find({ status: { $ne: 'rejected' } }).select('name').lean(),
+        Daija.find({ status: 'rejected' }).select('name').lean(),
         Organization.find({ status: { $nin: ['pending', 'rejected'] } }).select('name city address facebook').lean(),
         ScrapedLecture.find().select('sourceUrl status extracted organizationId matchedDaijaId').lean()
       ]);
@@ -29,7 +30,7 @@ async function remoteMain(payload) {
       }));
       return {
         lectures: [...lectures.map((l) => ({ ...l, date: day(l.date) })), ...waiting],
-        daije, orgs, sourceUrls: scraped.map((s) => s.sourceUrl)
+        daije, rejectedDaije, orgs, sourceUrls: scraped.map((s) => s.sourceUrl)
       };
     }
 

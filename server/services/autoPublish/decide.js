@@ -52,9 +52,9 @@ function compare({ extracted, daija, org, lectures }) {
   return related ? 'related' : 'none';
 }
 
-// relaxed (samo uvoz prošlih predavanja): bez teme, vremena i predavača iz baze se ipak objavljuje;
-// "Halka Kur'ana" se objavljuje i bez predavača i kao ponavljajući termin
-function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false }) {
+// relaxed (samo uvoz prošlih predavanja, termini prije `before`): bez teme, vremena i predavača iz baze
+// se ipak objavljuje; "Halka Kur'ana" poznate organizacije i bez predavača i kao ponavljajući termin
+function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false }) {
   const e = extracted;
   const halka = relaxed && /halk/i.test(e.title || '');
   const cancelled = e.cancelled || CANCEL_WORDS.test(text || '');
@@ -62,6 +62,8 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
   if (!e.isLecture && !e.cancelled) return skip('nije najava predavanja');
   if (!e.date) return skip('nema određen datum');
   if (e.date < now.date || (e.date === now.date && e.time && e.time <= now.time)) return skip('termin je prošao');
+
+  if (relaxed && !(e.date < before)) return skip('nije prošli termin');
 
   const match = compare({ extracted: e, daija, org, lectures });
   if (match === 'duplicate' && !cancelled) return { action: 'duplicate', reasons: [] };
@@ -73,7 +75,8 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
     [e.recurring && !halka, 'ponavljajući termin'],
     [!(e.confidence >= MIN_CONFIDENCE), 'mala sigurnost prepoznavanja'],
     [!relaxed && !e.title, 'nema teme'],
-    [!daija && !(relaxed && (e.daijaName || halka)), e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
+    [!daija && !(relaxed && (e.daijaName || (halka && org))), e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
+    [rejectedDaija, `predavač "${e.daijaName}" je ranije odbijen`],
     [!e.city && !org?.city, 'nema grada'],
     [!relaxed && !e.time && !e.afterPrayer, 'nema vremena'],
     [e.date === now.date && !e.time && now.time >= '12:00', 'današnji termin bez satnice, možda je već počeo'],

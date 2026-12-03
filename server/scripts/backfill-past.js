@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { settings, readRuns, remote } = require('./auto-publish');
 const Anthropic = require('@anthropic-ai/sdk');
-const { extractLecture } = require('../services/scraper/extractLecture');
+const { extractLecture, sarajevoDate } = require('../services/scraper/extractLecture');
 const { downloadImage } = require('../services/imageService');
 const { newPosts, downloadImageFor } = require('../services/autoPublish/posts');
 const { run } = require('../services/autoPublish/run');
@@ -67,6 +67,8 @@ async function backfill({ options, runDirs, stateDir, transport, deps = {}, log 
   const extract = deps.extract || ((args) => extractLecture(new Anthropic(), args));
   const result = await run({
     posts, snapshot, confirm: options.confirm, maxPublish: options.max, relaxed: true,
+    // `now` je donja granica perioda, `before` gornja: današnje i buduće termine radi redovni cron
+    before: sarajevoDate(new Date(nowMs)),
     now: { date: options.from, time: '00:00' },
     deps: {
       // Stari Telegram linkovi slika isteknu, pa se svježi traži na stranici oko te objave

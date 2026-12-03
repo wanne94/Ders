@@ -2,7 +2,7 @@
 const { matchDaija } = require('../scraper/matchDaija');
 const { decide, findOrg } = require('./decide');
 
-async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed }) {
+async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, before }) {
   const lectures = [...snapshot.lectures];
   const known = new Set(snapshot.sourceUrls);
   const items = [];
@@ -29,7 +29,11 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed })
         ? findOrg({ pageUrl: null, name: extracted.organizationName }, snapshot.orgs)
         : pageOrg;
       const daija = matchDaija(extracted.daijaName, snapshot.daije);
-      let { action, reasons } = decide({ extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed });
+      // Jedan po jedan: dvostruki zapis istog imena ne smije poništiti pogodak
+      const rejectedDaija = (snapshot.rejectedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
+      let { action, reasons } = decide({
+        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija
+      });
 
       if (action === 'publish' && published >= maxPublish) {
         action = 'review';
