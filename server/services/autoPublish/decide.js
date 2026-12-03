@@ -36,6 +36,9 @@ function similarTitle(a, b) {
   return small.filter((w) => big.has(w)).length / small.length >= 0.8;
 }
 
+// Naslov bez teme ("Predavanje") sam po sebi ne govori da je riječ o istoj najavi
+const isGeneric = (title) => /^(predavanje|ders|seminar)$/.test(words(title).join(' '));
+
 const same = (a, b) => Boolean(a) && Boolean(b) && String(a) === String(b);
 const sameText = (a, b) => orgKey(a).length > 0 && orgKey(a).join(' ') === orgKey(b).join(' ');
 
@@ -46,7 +49,12 @@ function compare({ extracted, daija, org, lectures }) {
   for (const lecture of lectures.filter((l) => l.date === extracted.date)) {
     const sameOrg = same(lecture.organizationId, org?._id) || sameText(lecture.organization, organization);
     const sameCity = !city || !lecture.city || sameText(city, lecture.city);
-    if (similarTitle(lecture.title, extracted.title) && (sameOrg || sameCity)) return 'duplicate';
+    const generic = isGeneric(lecture.title) || isGeneric(extracted.title);
+    const duplicate = generic
+      ? words(lecture.title).join(' ') === words(extracted.title).join(' ')
+        && (sameOrg || (Boolean(city && lecture.city) && sameCity && same(lecture.daija, daija?._id)))
+      : similarTitle(lecture.title, extracted.title) && (sameOrg || sameCity);
+    if (duplicate) return 'duplicate';
     if (sameOrg || same(lecture.daija, daija?._id)) related = true;
   }
   return related ? 'related' : 'none';

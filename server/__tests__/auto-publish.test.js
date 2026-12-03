@@ -76,6 +76,20 @@ describe('decide', () => {
     expect(decide(ctx({ lectures: [existing({ title: 'Olakšani fikh', daija: 'd9' })] })).action).toBe('review');
   });
 
+  test('opšti naslov nije duplikat nevezane najave', () => {
+    const generic = extracted({ title: 'Predavanje', organizationName: 'Udruženje MISK' });
+    const check = (over) => decide(ctx({ extracted: generic, lectures: [existing({ title: 'Predavanje', ...over })] })).action;
+    // druga organizacija i drugi predavač u istom gradu
+    expect(check({ daija: 'd9' })).toBe('publish');
+    // nepoznat grad i druga organizacija
+    expect(check({ city: '' })).not.toBe('duplicate');
+    // naslov koji samo sadrži riječ "predavanje"
+    expect(check({ title: 'Predavanje za sestre', daija: 'd9' })).toBe('publish');
+    // ista organizacija, ili isti grad i predavač
+    expect(check({ organization: 'Udruženje MISK', daija: 'd9' })).toBe('duplicate');
+    expect(check({})).toBe('duplicate');
+  });
+
   test('drugi dio serijala na isti dan nije duplikat, a drugi datum ne smeta', () => {
     expect(decide(ctx({ lectures: [existing({ title: 'Pohod na Tebuk (2. dio)' })] })).action).toBe('review');
     expect(decide(ctx({ lectures: [existing({ date: '2026-12-14' })] })).action).toBe('publish');
