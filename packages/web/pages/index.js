@@ -24,6 +24,7 @@ import { OrganizationsGrid, DaijeGrid, LecturesGrid } from '@/components/GridLay
 import UniversalCard from '@/components/UniversalCard';
 import SkeletonGrid from '@/components/SkeletonGrid';
 import LecturesSection from '@/components/LecturesSection';
+import { isLectureUpcoming } from '@/helpers/sortingHelpers';
 import { logNavigation, logSocialShare } from '@/services/analytics';
 import { usePerformanceTracking } from '@/hooks/usePerformanceTracking';
 
@@ -257,6 +258,16 @@ const BenefitsSection = () => {
   );
 };
 
+// Bosanska množina: 1/21 ders, 2-4 dersa, ostalo dersova
+const getUpcomingSubtitle = (count) => {
+  if (count === 0) return 'Trenutno nema najavljenih dersova';
+  const last = count % 10;
+  const teen = count % 100 >= 11 && count % 100 <= 14;
+  if (!teen && last === 1) return `${count} najavljen ders`;
+  if (!teen && last >= 2 && last <= 4) return `${count} najavljena dersa`;
+  return `${count} najavljenih dersova`;
+};
+
 // ActiveOrganizations Component
 const ActiveOrganizations = ({ organizations, lectures, isLoading }) => {
   const router = useRouter();
@@ -483,6 +494,7 @@ export default function Home({
   }, []);
 
   const lectures = initialLectures;
+  const upcomingCount = useMemo(() => lectures.filter(isLectureUpcoming).length, [lectures]);
   const organizations = initialOrganizations;
   const daije = initialDaije;
 
@@ -524,14 +536,14 @@ export default function Home({
         </Alert>
       )}
 
-      {/* 10 Lectures */}
+      {/* Najavljena predavanja */}
       <div className="w-full mb-8 pt-8">
         <ContentContainer>
           <LecturesSection
             lectures={lectures}
             isLoading={isLoading}
-            limit={10}
-            subtitle="Posljednjih 10 najavljenih dersova"
+            limit={Math.max(10, upcomingCount)}
+            subtitle={getUpcomingSubtitle(upcomingCount)}
             showViewAllButton={true}
           />
         </ContentContainer>

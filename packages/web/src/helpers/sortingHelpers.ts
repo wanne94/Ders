@@ -2,6 +2,40 @@
 
 import { getStartTime } from '../utils/dataHelpers';
 
+// Status predavanja u odnosu na trenutno vrijeme
+export const getLectureStatus = (lecture: any) => {
+  const now = new Date();
+  const lectureDateTime = new Date(lecture.date);
+  
+  // Bez satnice: ostaje aktuelno do kraja dana
+  const startTime = getStartTime(lecture);
+  if (startTime) {
+    const [hours, minutes] = startTime.split(':').map(Number);
+    if (!isNaN(hours) && !isNaN(minutes)) {
+      lectureDateTime.setHours(hours, minutes, 0, 0);
+    } else {
+      lectureDateTime.setHours(23, 59, 59, 999);
+    }
+  } else {
+    lectureDateTime.setHours(23, 59, 59, 999);
+  }
+  
+  // Calculate lecture end time (assuming 1 hour duration)
+  const lectureEndTime = new Date(lectureDateTime.getTime() + 60 * 60 * 1000);
+  
+  if (now >= lectureDateTime && now <= lectureEndTime) {
+    return 'utoku'; // Currently active
+  } else if (lectureDateTime > now) {
+    return 'uskoro'; // Future
+  } else {
+    return 'proslo'; // Past
+  }
+};
+
+// U toku ili uskoro; predavanja bez datuma se ne računaju
+export const isLectureUpcoming = (lecture: any): boolean =>
+  Boolean(lecture.date) && getLectureStatus(lecture) !== 'proslo';
+
 // Sort lectures by status priority: U toku -> Uskoro -> Prošlo
 export const sortLecturesByStatus = (lectures: any[]): any[] => {
   if (!Array.isArray(lectures)) return [];
@@ -11,36 +45,6 @@ export const sortLecturesByStatus = (lectures: any[]): any[] => {
   
   return lectures.sort((a: any, b: any) => {
     if (!a.date || !b.date) return 0;
-    
-    // Helper function to get lecture status
-    const getLectureStatus = (lecture: any) => {
-      const now = new Date();
-      const lectureDateTime = new Date(lecture.date);
-      
-      // Bez satnice: ostaje aktuelno do kraja dana
-      const startTime = getStartTime(lecture);
-      if (startTime) {
-        const [hours, minutes] = startTime.split(':').map(Number);
-        if (!isNaN(hours) && !isNaN(minutes)) {
-          lectureDateTime.setHours(hours, minutes, 0, 0);
-        } else {
-          lectureDateTime.setHours(23, 59, 59, 999);
-        }
-      } else {
-        lectureDateTime.setHours(23, 59, 59, 999);
-      }
-      
-      // Calculate lecture end time (assuming 1 hour duration)
-      const lectureEndTime = new Date(lectureDateTime.getTime() + 60 * 60 * 1000);
-      
-      if (now >= lectureDateTime && now <= lectureEndTime) {
-        return 'utoku'; // Currently active
-      } else if (lectureDateTime > now) {
-        return 'uskoro'; // Future
-      } else {
-        return 'proslo'; // Past
-      }
-    };
     
     const statusA = getLectureStatus(a);
     const statusB = getLectureStatus(b);
