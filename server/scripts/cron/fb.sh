@@ -33,4 +33,5 @@ exec node server/scripts/fb-poc.js \
   'https://www.facebook.com/Oaza.Zavidovici' \
   'https://www.facebook.com/IzvorSelsebil' \
   'https://www.facebook.com/ugetihad' \
+  'https://www.facebook.com/prijateljzivinice' \
   "$@"

@@ -46,5 +46,5 @@ Organizatora: 40. Facebook: 31, Telegram: 19, Instagram: 4, web: 1. Bez ijednog 
 | Oaza Zavidovići | Zavidovići | <https://www.facebook.com/Oaza.Zavidovici> | — | — | — |
 | Udruženje Fokus Zenica | Zenica | <https://www.facebook.com/usfokus> | <https://t.me/fokuszenica> | — | — |
 | Izvor Selsebil | Živinice | <https://www.facebook.com/IzvorSelsebil/> | — | — | — |
-| U.G. "Prijatelj" | Živinice | — | <https://t.me/udruzenjeprijatelj> | — | — |
+| U.G. "Prijatelj" | Živinice | <https://www.facebook.com/prijateljzivinice> | <https://t.me/udruzenjeprijatelj> | — | — |
 | U.G. Etihad Živinice | Živinice | <https://www.facebook.com/ugetihad> | — | <https://www.instagram.com/ugetihad> | — |
