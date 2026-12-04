@@ -15,13 +15,15 @@ async function remoteMain(payload) {
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   try {
     if (payload.op === 'snapshot') {
-      const [lectures, daije, rejectedDaije, orgs, scraped] = await Promise.all([
+      const [lectures, daije, rejectedDaije, orgs, scraped, places] = await Promise.all([
         Lecture.find({ date: { $gte: new Date(`${payload.today}T00:00:00.000Z`) } })
           .select('title date daija organization organizationId city').lean(),
         Daija.find({ status: { $ne: 'rejected' } }).select('name').lean(),
         Daija.find({ status: 'rejected' }).select('name').lean(),
         Organization.find({ status: { $nin: ['pending', 'rejected'] } }).select('name city address facebook').lean(),
-        ScrapedLecture.find().select('sourceUrl status extracted organizationId matchedDaijaId').lean()
+        ScrapedLecture.find().select('sourceUrl status extracted organizationId matchedDaijaId').lean(),
+        // Sva predavanja, i prošla: za dopunu grada po adresi
+        Lecture.find({ address: { $nin: [null, ''] }, city: { $nin: [null, ''] } }).select('address city -_id').lean()
       ]);
       // Kandidati na čekanju sprječavaju da ista najava s drugog izvora ponovo uđe
       const waiting = scraped.filter((s) => s.status === 'pending' && s.extracted?.date).map((s) => ({
@@ -30,7 +32,7 @@ async function remoteMain(payload) {
       }));
       return {
         lectures: [...lectures.map((l) => ({ ...l, date: day(l.date) })), ...waiting],
-        daije, rejectedDaije, orgs, sourceUrls: scraped.map((s) => s.sourceUrl)
+        daije, rejectedDaije, orgs, places, sourceUrls: scraped.map((s) => s.sourceUrl)
       };
     }
 

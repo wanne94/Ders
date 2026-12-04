@@ -39,6 +39,16 @@ function similarTitle(a, b) {
 // Naslov bez teme ("Predavanje") sam po sebi ne govori da je riječ o istoj najavi
 const isGeneric = (title) => /^(predavanje|ders|seminar)$/.test(words(title).join(' '));
 
+// Grad iz ranijih predavanja iste adrese. Samo adresa s brojem i samo jedan grad, inače ''.
+const addressKey = (address) => words(String(address || '').replace(/[.,;]/g, ' ')).join(' ');
+function cityFromAddress(address, places = []) {
+  const key = addressKey(address);
+  if (!/\d/.test(key)) return '';
+  const cities = new Map(places.filter((p) => addressKey(p.address) === key && words(p.city).length)
+    .map((p) => [words(p.city).join(' '), p.city.trim()]));
+  return cities.size === 1 ? [...cities.values()][0] : '';
+}
+
 const same = (a, b) => Boolean(a) && Boolean(b) && String(a) === String(b);
 const sameText = (a, b) => orgKey(a).length > 0 && orgKey(a).join(' ') === orgKey(b).join(' ');
 
@@ -95,4 +105,4 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
   return { action: reasons.length ? 'review' : 'publish', reasons };
 }
 
-module.exports = { decide, findOrg };
+module.exports = { decide, findOrg, cityFromAddress };

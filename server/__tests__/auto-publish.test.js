@@ -258,3 +258,47 @@ describe('readRuns', () => {
     }
   });
 });
+
+describe('grad iz ranijih predavanja iste adrese', () => {
+  const places = [
+    { address: 'Rakovička cesta 244A', city: 'Rakovica' },
+    { address: 'Rakovička cesta 244A', city: 'Rakovica ' },
+    { address: 'Titova 5', city: 'Tuzla' },
+    { address: 'Titova 5', city: 'Sarajevo' },
+    { address: 'Omladinski dom', city: 'Zenica' }
+  ];
+  const runWith = async (over, { orgs = [], list = places } = {}) => {
+    const { items } = await run({
+      posts: [{ key: 'tg:x/1', sourceUrl: 'https://t.me/x/1', postedAt: 1, text: '', imageUrl: 'https://i/1', handle: 'x' }],
+      snapshot: { lectures: [], daije: [{ _id: 'd1', name: 'Mirnes Škrijelj' }], orgs, sourceUrls: [], places: list },
+      deps: { download: async () => Buffer.from('x'), extract: async () => extracted({ city: '', ...over }) },
+      confirm: false, now: NOW, maxPublish: 10
+    });
+    return items[0];
+  };
+
+  test('popunjava grad, objavljuje i bilježi porijeklo', async () => {
+    const item = await runWith({ address: 'rakovicka cesta 244a.' });
+    expect(item.action).toBe('publish');
+    expect(item.extracted.city).toBe('Rakovica');
+    expect(item.extracted.notes).toMatch(/Grad dopunjen/);
+  });
+
+  test.each([
+    ['adresa s više gradova', 'Titova 5'],
+    ['adresa bez broja', 'Omladinski dom'],
+    ['nepoznata adresa', 'Rakovička cesta 1'],
+    ['prazna adresa', '']
+  ])('ne pogađa: %s', async (_, address) => {
+    const item = await runWith({ address });
+    expect(item.action).toBe('review');
+    expect(item.extracted.city).toBe('');
+  });
+
+  test('grad s plakata i grad organizacije imaju prednost', async () => {
+    const address = 'Rakovička cesta 244A';
+    expect((await runWith({ address, city: 'Ilidža' })).extracted.city).toBe('Ilidža');
+    const orgs = [{ _id: 'o', name: 'Udruženje Krug', city: 'Sarajevo' }];
+    expect((await runWith({ address }, { orgs })).extracted.city).toBe('');
+  });
+});

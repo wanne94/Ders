@@ -1,6 +1,6 @@
 // Obrada novih objava: ekstrakcija, odluka, upis. `done` su ključevi koji se više ne obrađuju.
 const { matchDaija } = require('../scraper/matchDaija');
-const { decide, findOrg } = require('./decide');
+const { decide, findOrg, cityFromAddress } = require('./decide');
 
 async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, before }) {
   const lectures = [...snapshot.lectures];
@@ -28,6 +28,13 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       const org = extracted.organizationName
         ? findOrg({ pageUrl: null, name: extracted.organizationName }, snapshot.orgs)
         : pageOrg;
+      if (!extracted.city && !org?.city) {
+        const city = cityFromAddress(extracted.address || org?.address, snapshot.places);
+        if (city) {
+          const notes = [extracted.notes, 'Grad dopunjen iz ranijih predavanja iste adrese.'].filter(Boolean).join(' ');
+          Object.assign(extracted, { city, notes });
+        }
+      }
       const daija = matchDaija(extracted.daijaName, snapshot.daije);
       // Jedan po jedan: dvostruki zapis istog imena ne smije poništiti pogodak
       const rejectedDaija = (snapshot.rejectedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
