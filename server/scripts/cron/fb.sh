@@ -24,7 +24,6 @@ exec node server/scripts/fb-poc.js \
   'https://www.facebook.com/share/1Nwm2tUmkS' \
   'https://www.facebook.com/sloga.sanskimost' \
   'https://www.facebook.com/profile.php?id=100063672908160' \
-  'https://www.facebook.com/share/16RcDX8kvV' \
   'https://www.facebook.com/profile.php?id=100089684181878' \
   'https://www.facebook.com/svjetlosarajevo' \
   'https://www.facebook.com/radost.srebrenik' \
@@ -34,4 +33,7 @@ exec node server/scripts/fb-poc.js \
   'https://www.facebook.com/IzvorSelsebil' \
   'https://www.facebook.com/ugetihad' \
   'https://www.facebook.com/prijateljzivinice' \
+  'https://www.facebook.com/udruzenjebejan' \
+  'https://www.facebook.com/profile.php?id=61572580945400' \
+  'https://www.facebook.com/BedemGracanica.selo' \
   "$@"

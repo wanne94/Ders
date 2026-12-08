@@ -4,7 +4,7 @@ Preuzeto 2026-11-30 s `https://hajnaders.ba/api/organizatori` (stranica https://
 
 **Samo popis.** Scraper ga ne koristi. Linkovi nisu otvarani ni provjereni, a dozvola za dohvat nije potvrđena.
 
-Organizatora: 40. Facebook: 31, Telegram: 19, Instagram: 4, web: 1. Bez ijednog linka: 0.
+Organizatora: 42. Facebook: 33, Telegram: 19, Instagram: 4, web: 2. Bez ijednog linka: 0.
 
 | Organizator | Grad | Facebook | Telegram | Instagram | Web |
 |---|---|---|---|---|---|
@@ -33,7 +33,6 @@ Organizatora: 40. Facebook: 31, Telegram: 19, Instagram: 4, web: 1. Bez ijednog 
 | Sloga | Sanski Most | <https://www.facebook.com/sloga.sanskimost> | — | — | — |
 | Bistri Izvor | Sarajevo | <https://www.facebook.com/profile.php?id=100063672908160> | — | — | — |
 | Tullabul Ilm | Sarajevo | — | <https://t.me/tullabul> | — | — |
-| Udruženje Dobri Aktiv | Sarajevo | <https://www.facebook.com/share/16RcDX8kvV/?mibextid=wwXIfr> | — | — | — |
 | Udruženje Student | Sarajevo | <https://www.facebook.com/profile.php?id=100089684181878> | <https://t.me/udruzenjestudent> | — | — |
 | Udruženje Svjetlo | Sarajevo | <https://www.facebook.com/svjetlosarajevo> | — | — | — |
 | O.U. Radost - Srebrenik | Srebrenik | <https://www.facebook.com/radost.srebrenik> | <https://t.me/radost_srebrenik> | <https://www.instagram.com/radost.srebrenik/?hl=en> | — |
@@ -48,3 +47,6 @@ Organizatora: 40. Facebook: 31, Telegram: 19, Instagram: 4, web: 1. Bez ijednog 
 | Izvor Selsebil | Živinice | <https://www.facebook.com/IzvorSelsebil/> | — | — | — |
 | U.G. "Prijatelj" | Živinice | <https://www.facebook.com/prijateljzivinice> | <https://t.me/udruzenjeprijatelj> | — | — |
 | U.G. Etihad Živinice | Živinice | <https://www.facebook.com/ugetihad> | — | <https://www.instagram.com/ugetihad> | — |
+| Udruženje Bejan | Sarajevo | <https://www.facebook.com/udruzenjebejan> | — | — | <https://www.bejan.ba> |
+| Udruženje Sahwa Željezno Polje | Žepče | <https://www.facebook.com/profile.php?id=61572580945400> | — | — | — |
+| Bedem | Živinice | <https://www.facebook.com/BedemGracanica.selo> | — | — | — |
