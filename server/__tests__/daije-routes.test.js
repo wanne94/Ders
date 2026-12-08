@@ -47,3 +47,25 @@ describe('GET /api/daije/with-active-lectures', () => {
     expect(titles).toEqual(['approved-future', 'bez-statusa-future']);
   });
 });
+
+describe('blokiran predavač', () => {
+  let blocked;
+  beforeEach(async () => {
+    blocked = await Daija.create({ name: 'Nurudin Bektaš', title: 'dr', status: 'approved', biography: 'tevhid', blocked: true });
+    await Lecture.create({ daija: blocked._id, image: '/x.webp', title: 'skriveno', date: new Date(Date.now() + DAY) });
+    await Daija.ensureIndexes();
+  });
+
+  test.each(['/api/daije', '/api/daije/public', '/api/daije/with-active-lectures'])('%s ga ne vraća', async (url) => {
+    const res = await request(app).get(url);
+    expect(res.body.map((d) => d.name)).toEqual(['Test Daija']);
+  });
+
+  test('pretraga ga ne nalazi, a /:id vraća 404 dok je blokiran', async () => {
+    expect((await request(app).get('/api/daije/search?q=Bektaš')).body).toEqual([]);
+    expect((await request(app).get(`/api/daije/${blocked._id}`)).status).toBe(404);
+    await Daija.updateOne({ _id: blocked._id }, { blocked: false });
+    expect((await request(app).get(`/api/daije/${blocked._id}`)).body.name).toBe('Nurudin Bektaš');
+    expect((await request(app).get('/api/daije/search?q=Bektaš')).body).toHaveLength(1);
+  });
+});

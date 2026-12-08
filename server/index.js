@@ -1725,23 +1725,27 @@ app.get('/api/database-analysis', authenticateToken, isAdminOrSuperAdmin, async 
 app.get('/api/debug/on-je-allah', async (req, res) => {
   try {
     
+    const { blockedDaijaIds, excludeDaije } = require('./services/blockedDaije');
+    const blocked = await blockedDaijaIds();
+    const visible = (filter) => excludeDaije(filter, blocked);
+
     // Find all lectures with "On je Allah" in title
-    const onJeAllahLectures = await Lecture.find({
+    const onJeAllahLectures = await Lecture.find(visible({
       title: { $regex: /on je allah/i }
-    }).populate('organizationId', 'name');
+    })).populate('organizationId', 'name');
     
     // Also search for similar titles
-    const similarLectures = await Lecture.find({
+    const similarLectures = await Lecture.find(visible({
       title: { $regex: /(allah|on je)/i }
-    }).populate('organizationId', 'name').limit(10);
+    })).populate('organizationId', 'name').limit(10);
     
     // Get all active lectures for comparison
-    const activeLectures = await Lecture.find({ status: 'approved' })
+    const activeLectures = await Lecture.find(visible({ status: 'approved' }))
       .select('title status date')
       .limit(5);
     
     // Get all approved lectures for comparison
-    const approvedLectures = await Lecture.find({ status: 'approved' })
+    const approvedLectures = await Lecture.find(visible({ status: 'approved' }))
       .select('title status date')
       .limit(5);
     

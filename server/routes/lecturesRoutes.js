@@ -7,6 +7,7 @@ const { authMiddleware: authenticateToken } = require('../utils/jwt');
 const { isAdminOrSuperAdmin } = require('../middleware/auth');
 const { parseLectureDate, buildLecture } = require('../services/lectureService');
 const { getPrayerTime } = require('../services/prayerTimes');
+const { withoutBlocked, isBlockedLecturer } = require('../services/blockedDaije');
 
 // Mobilna izmjena šalje cijelo (populate-ovano) predavanje, pa veza može biti i objekat
 const refId = (value) => value?._id || value;
@@ -22,7 +23,7 @@ const POPULATE = [
 // GET /public - Vraca sve lectures (samo image + date)
 router.get('/public', async (req, res) => {
   try {
-    const lectures = await Lecture.find({})
+    const lectures = await Lecture.find(await withoutBlocked({}))
       .sort({ date: -1 })
       .populate(POPULATE)
       .lean();
@@ -37,7 +38,7 @@ router.get('/public', async (req, res) => {
 router.get('/latest', async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 10;
-    const lectures = await Lecture.find({})
+    const lectures = await Lecture.find(await withoutBlocked({}))
       .sort({ date: -1 })
       .limit(limit)
       .populate(POPULATE)
@@ -55,7 +56,7 @@ router.get('/daija/:id', async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Neispravan ID format' });
     }
-    const lectures = await Lecture.find({ daija: req.params.id })
+    const lectures = await Lecture.find(await withoutBlocked({ daija: req.params.id }))
       .sort({ date: -1 })
       .populate(POPULATE)
       .lean();
@@ -73,7 +74,7 @@ router.get('/organization/:id', async (req, res) => {
     }
     const org = await Organization.findById(req.params.id).select('name').lean();
     if (!org) return res.json([]);
-    const lectures = await Lecture.find({ $or: [{ organizationId: org._id }, { organization: (org.name || '').trim() }] })
+    const lectures = await Lecture.find(await withoutBlocked({ $or: [{ organizationId: org._id }, { organization: (org.name || '').trim() }] }))
       .sort({ date: -1 })
       .populate(POPULATE)
       .lean();
@@ -92,7 +93,7 @@ router.get('/:id', async (req, res) => {
 
     const lecture = await Lecture.findById(req.params.id).populate(POPULATE).lean();
 
-    if (!lecture) {
+    if (!lecture || await isBlockedLecturer(lecture)) {
       return res.status(404).json({ success: false, message: 'Predavanje nije pronadjeno' });
     }
 
@@ -110,6 +111,10 @@ router.post('/', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
     const { date: lectureDate, error } = parseLectureDate(date);
     if (error) {
       return res.status(400).json({ success: false, message: error });
+    }
+
+    if (await isBlockedLecturer({ daija: refId(daija), daijaName: lecturerName(req.body) })) {
+      return res.status(400).json({ success: false, message: 'Predavač je blokiran' });
     }
 
     const newLecture = buildLecture({
@@ -141,6 +146,10 @@ router.put('/:id', authenticateToken, isAdminOrSuperAdmin, async (req, res) => {
     const organizationId = refId(req.body.organizationId);
     const daijaName = lecturerName(req.body);
     const updateData = {};
+
+    if (await isBlockedLecturer({ daija, daijaName })) {
+      return res.status(400).json({ success: false, message: 'Predavač je blokiran' });
+    }
 
     if (title !== undefined) updateData.title = title;
     if (daija !== undefined) updateData.daija = mongoose.Types.ObjectId.isValid(daija) ? daija : null;

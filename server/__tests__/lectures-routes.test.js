@@ -218,3 +218,52 @@ describe('odgovor na PUT', () => {
     expect(res.body.lecture.organizationId).toMatchObject({ name: 'Udruženje A' });
   });
 });
+
+describe('blokiran predavač', () => {
+  const future = () => new Date(Date.now() + 7 * 864e5).toISOString();
+  const titles = async (url) => (await request(app).get(url)).body.map((l) => l.title).sort();
+  let blocked;
+  let org;
+  let hidden;
+  beforeEach(async () => {
+    blocked = await Daija.create({ name: 'Nurudin Bektaš', title: 'dr', status: 'approved', blocked: true });
+    const other = await mkDaija('Drugi');
+    org = await Organization.create({ name: 'Udruženje A' });
+    hidden = await mkLecture({ title: 'skriveno', daija: blocked._id, organizationId: org._id });
+    await mkLecture({ title: 'vidljivo', daija: other._id, organizationId: org._id });
+    await mkLecture({ title: 'bez-predavača', organizationId: org._id });
+  });
+
+  test('njegovih predavanja nema ni na jednoj javnoj listi', async () => {
+    const visible = ['bez-predavača', 'vidljivo'];
+    expect(await titles('/api/lectures/public')).toEqual(visible);
+    expect(await titles('/api/lectures/latest')).toEqual(visible);
+    expect(await titles(`/api/lectures/organization/${org._id}`)).toEqual(visible);
+    expect(await titles(`/api/lectures/daija/${blocked._id}`)).toEqual([]);
+  });
+
+  test('/:id vraća 404, a nakon skidanja blokade sve se vraća', async () => {
+    expect((await request(app).get(`/api/lectures/${hidden._id}`)).status).toBe(404);
+    await Daija.updateOne({ _id: blocked._id }, { blocked: false });
+    expect((await request(app).get(`/api/lectures/${hidden._id}`)).status).toBe(200);
+    expect(await titles('/api/lectures/public')).toHaveLength(3);
+  });
+
+  test('POST i PUT odbijaju blokiranog po ID-u i po imenu', async () => {
+    const post = (body) => request(app).post('/api/lectures').set('Authorization', adminToken())
+      .send({ title: 't', image: '/x.webp', date: future(), ...body });
+    for (const body of [{ daija: String(blocked._id) }, { daijaName: 'dr. Nurudin Bektas' }, { speaker: 'Nurudin Bektaš' }]) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ success: false, message: 'Predavač je blokiran' });
+    }
+    expect(await Lecture.countDocuments()).toBe(3);
+
+    const free = await mkLecture({ title: 'slobodno' });
+    const put = (body) => request(app).put(`/api/lectures/${free._id}`).set('Authorization', adminToken()).send(body);
+    expect((await put({ daija: String(blocked._id) })).status).toBe(400);
+    expect((await put({ daijaName: 'Nurudin Bektaš' })).status).toBe(400);
+    expect((await Lecture.findById(free._id).lean()).daija).toBeUndefined();
+    expect((await put({ title: 'novo' })).status).toBe(200);
+  });
+});

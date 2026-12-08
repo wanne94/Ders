@@ -39,6 +39,11 @@ const daijaSchema = new mongoose.Schema({
     enum: ['pending', 'approved', 'rejected'],
     default: 'pending'
   },
+  // Blokiran: profil i predavanja se ne prikazuju javno, nove najave se ne objavljuju
+  blocked: {
+    type: Boolean,
+    default: false
+  },
   rejectionReason: {
     type: String,
     required: false

@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { settings, readRuns } = require('../scripts/auto-publish');
+const { settings, readRuns, parseArgs } = require('../scripts/auto-publish');
 const { decide, findOrg } = require('../services/autoPublish/decide');
 const { cleanExtraction } = require('../services/scraper/extractLecture');
 const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
@@ -50,6 +50,11 @@ describe('decide', () => {
     const result = decide(ctx({ extracted: extracted(over), ...extra }));
     expect(result.action).toBe('review');
     expect(result.reasons.length).toBeGreaterThan(0);
+  });
+
+  test('blokiran predavač se preskače, i kad je najava inače potpuna ili otkazana', () => {
+    expect(decide(ctx({ blockedDaija: true }))).toEqual({ action: 'skip', reasons: ['predavač je blokiran'] });
+    expect(decide(ctx({ blockedDaija: true, daija: null, text: 'Predavanje se OTKAZUJE' })).action).toBe('skip');
   });
 
   test('najava bez teme dobija naslov "Predavanje" i objavljuje se', () => {
@@ -200,6 +205,27 @@ describe('run', () => {
     expect(result.done).toEqual([]);
   });
 
+  test('istekao link Facebook slike (403) zatvara objavu, Telegram i mrežna greška ne', async () => {
+    const expired = Object.assign(new Error('Request failed with status code 403'), { response: { status: 403 } });
+    const d = deps({ download: jest.fn(async () => { throw expired; }) });
+    const result = await go([post('fb:1'), post('tg:1')], d);
+    expect(d.extract).not.toHaveBeenCalled();
+    expect(result.items.map((i) => i.action)).toEqual(['skip', 'error']);
+    expect(result.items[0].reasons).toEqual(['link slike je istekao']);
+    expect(result.done).toEqual(['fb:1']);
+    expect((await go([post('fb:1')], d, { confirm: false })).done).toEqual([]);
+  });
+
+  test('blokiran predavač: ništa se ne upisuje, objava je obrađena, a njegovo ime ide u ekstrakciju', async () => {
+    const d = deps({ extract: jest.fn(async () => extracted({ daijaName: 'dr. Nurudin Bektas' })) });
+    const blocked = { ...snapshot(), blockedDaije: [{ _id: 'b1', name: 'Nurudin Bektaš' }] };
+    const result = await run({ posts: [post('a')], snapshot: blocked, deps: d, confirm: true, now: NOW, maxPublish: 10 });
+    expect(d.apply).not.toHaveBeenCalled();
+    expect(result.items[0]).toMatchObject({ action: 'skip', reasons: ['predavač je blokiran'] });
+    expect(result.done).toEqual(['a']);
+    expect(d.extract.mock.calls[0][0].daijaNames).toEqual(['Mirnes Škrijelj', 'Nurudin Bektaš']);
+  });
+
   test('preko limita objava ide na pregled, a otkazivanje se u naslovu vidi', async () => {
     const d = deps({ extract: jest.fn()
       .mockResolvedValueOnce(extracted())
@@ -300,5 +326,15 @@ describe('grad iz ranijih predavanja iste adrese', () => {
     expect((await runWith({ address, city: 'Ilidža' })).extracted.city).toBe('Ilidža');
     const orgs = [{ _id: 'o', name: 'Udruženje Krug', city: 'Sarajevo' }];
     expect((await runWith({ address }, { orgs })).extracted.city).toBe('');
+  });
+});
+
+describe('zastoj objave', () => {
+  it('najava stara sedam dana još se obrađuje', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const post = { postId: '1', url: 'https://fb/1', text: 'ders u subotu', postedAt: now / 1000 - 7 * 24 * 3600 };
+    const fb = { pages: [{ page: 'https://fb', posts: [post] }] };
+
+    expect(newPosts({ fb, seen: new Set(), now, maxAgeHours: parseArgs([]).hours })).toHaveLength(1);
   });
 });

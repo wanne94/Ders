@@ -9,6 +9,7 @@ const { parseLectureDate, buildLecture, applyPrayerTime } = require('../services
 const { savePlaceholderPoster } = require('../services/imageService');
 const { authMiddleware: authenticateToken } = require('../utils/jwt');
 const { isAdminOrSuperAdmin } = require('../middleware/auth');
+const { isBlockedLecturer } = require('../services/blockedDaije');
 
 router.use(authenticateToken, isAdminOrSuperAdmin);
 
@@ -69,6 +70,7 @@ async function createLectureFrom(candidate, body) {
     image: candidate.image || 'placeholder'
   }, date);
   await lecture.validate();
+  if (await isBlockedLecturer(lecture)) throw Object.assign(new Error('Predavač je blokiran'), { status: 400 });
   await applyPrayerTime(lecture, extracted.afterPrayer);
 
   if (!candidate.image) {

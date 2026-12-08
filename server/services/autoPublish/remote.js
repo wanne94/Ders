@@ -15,11 +15,11 @@ async function remoteMain(payload) {
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   try {
     if (payload.op === 'snapshot') {
-      const [lectures, daije, rejectedDaije, orgs, scraped, places] = await Promise.all([
+      const [lectures, allDaije, orgs, scraped, places] = await Promise.all([
         Lecture.find({ date: { $gte: new Date(`${payload.today}T00:00:00.000Z`) } })
           .select('title date daija organization organizationId city').lean(),
-        Daija.find({ status: { $ne: 'rejected' } }).select('name').lean(),
-        Daija.find({ status: 'rejected' }).select('name').lean(),
+        // Dijeli se ispod, u JS-u: objavljeni model možda još nema polje `blocked`
+        Daija.find().select('name status blocked').lean(),
         Organization.find({ status: { $nin: ['pending', 'rejected'] } }).select('name city address facebook').lean(),
         ScrapedLecture.find().select('sourceUrl status extracted organizationId matchedDaijaId').lean(),
         // Sva predavanja, i prošla: za dopunu grada po adresi
@@ -30,9 +30,13 @@ async function remoteMain(payload) {
         title: s.extracted.title, date: s.extracted.date, city: s.extracted.city,
         organization: s.extracted.organizationName, organizationId: s.organizationId, daija: s.matchedDaijaId
       }));
+      const pick = (keep) => allDaije.filter(keep).map(({ _id, name }) => ({ _id, name }));
+      const daije = pick((d) => !d.blocked && d.status !== 'rejected');
+      const rejectedDaije = pick((d) => !d.blocked && d.status === 'rejected');
+      const blockedDaije = pick((d) => d.blocked);
       return {
         lectures: [...lectures.map((l) => ({ ...l, date: day(l.date) })), ...waiting],
-        daije, rejectedDaije, orgs, places, sourceUrls: scraped.map((s) => s.sourceUrl)
+        daije, rejectedDaije, blockedDaije, orgs, places, sourceUrls: scraped.map((s) => s.sourceUrl)
       };
     }
 

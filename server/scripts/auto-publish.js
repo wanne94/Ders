@@ -2,7 +2,7 @@
 //   node server/scripts/auto-publish.js [opcije]
 //     --confirm   upis na produkciju (bez ovoga dry-run: Claude se i dalje plaća)
 //     --init      označi sve dosadašnje objave kao obrađene i izađi
-//     --hours=<n> starost objava (default 72)
+//     --hours=<n> starost objava (default 720; prošle termine odbacuje decide)
 //     --max=<n>   najviše samostalnih objava po pokretanju (default 10)
 // Fajl STOP u folderu stanja zaustavlja upis.
 // Env: DERS_ENV_FILE (env fajl), SCRAPER_DATA_DIR (<dir>/fb, /tg, /state), AUTO_PUBLISH_LOCAL=1 (radi na VPS-u, bez SSH)
@@ -33,7 +33,7 @@ function settings(env) {
 }
 
 function parseArgs(argv) {
-  const options = { hours: 72, max: 10 };
+  const options = { hours: 720, max: 10 };
   for (const arg of argv) {
     const number = /^--(hours|max)=([1-9]\d*)$/.exec(arg);
     if (arg === '--confirm') options.confirm = true;

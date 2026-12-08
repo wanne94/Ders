@@ -14,6 +14,7 @@ Uključeno 2026-11-30. **Radi s lokalnog računara** (WSL). VPS cron je ugašen 
 - Log dohvata `server/scripts/auto-publish-state/fetch.log`, log objave `cron.log`. Stanje: `state.json` u istom folderu (ne brisati; ako nestane, pokrenuti `--init`, što sve dosad dohvaćeno označi kao obrađeno).
 - **Zaustavljanje objave:** `touch server/scripts/auto-publish-state/STOP`, ili obrisati cron redove `ders-auto-publish`. Za gašenje dohvata obrisati redove `ders-scraper-fetch`.
 - Dry-run: `node server/scripts/auto-publish.js` (ne upisuje, ali Claude API se naplaćuje).
+- Obrađuju se još neviđene objave stare do 30 dana (`--hours`, default 720), da najava ne propadne ako objava nekoliko dana stoji. Prošli termini se preskaču.
 - Ključ `ANTHROPIC_API_KEY` je u `server/.env.development`. Lokalni upis ide preko SSH.
 - `PATH` u cron redu mora sadržavati nvm `node`, jer ga `tg.sh` i `fb.sh` zovu po imenu. Nakon promjene verzije Node-a ažurirati redove.
 
@@ -50,6 +51,7 @@ flock -n /tmp/ders-auto-publish.lock node server/scripts/backfill-past.js --from
 - Jasne najave objavljuju se same. Nejasne čekaju na `https://ders.ba/admin/scraped`, s razlogom u napomeni. Pravila su u `server/services/autoPublish/decide.js`.
 - Grad: ako ga nema ni na plakatu, ni u tekstu, ni kod organizacije, uzima se iz ranijih predavanja iste adrese, samo kad adresa ima broj i sva imaju isti grad. Napomena na kandidatu to bilježi.
 - Naslov `OTKAZANO: ...` na čekanju: **ne odobravati** (nastalo bi novo predavanje), nego ručno provjeriti postojeće. Skripta ne mijenja i ne briše predavanja. Otkazivanje objavljeno nakon početka termina se preskače.
+- Blokirani predavači (`Daija.blocked`): najava se preskače bez kandidata u adminu, ostaje samo red `predavač je blokiran` u `cron.log`. Profil i sva njegova predavanja skriveni su s javnog prikaza, ništa se ne briše. Uključuje se na serveru, iz `server/`: `NODE_ENV=production node scripts/block-daija.js "Ime Prezime"` (ispis bez izmjena), zatim s `--confirm`; `--unblock --confirm` vraća sve.
 - Telegram kandidati u adminu nose oznaku "FB objava" (model na produkciji nema TG izvor); link vodi na `t.me`.
 - Troši `ANTHROPIC_API_KEY`, po jedan poziv za svaku novu objavu.
 

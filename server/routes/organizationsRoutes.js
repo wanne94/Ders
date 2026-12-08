@@ -4,6 +4,7 @@ const Organization = require('../models/Organization');
 const Lecture = require('../models/Lecture');
 const Settings = require('../models/Settings');
 const winston = require('winston');
+const { blockedDaijaIds, excludeDaije } = require('../services/blockedDaije');
 
 // Winston logger configuration
 const logger = winston.createLogger({
@@ -36,11 +37,12 @@ router.get('/public', optionalAuth, async (req, res) => {
     const organizations = await Organization.find({ status: 'approved' }).sort({ name: 1 });
     logger.info(`Found ${organizations.length} approved organizations for public endpoint`);
     
+    const blocked = await blockedDaijaIds();
     const organizationsWithLectureCount = await Promise.all(
       organizations.map(async (organization) => {
-        const lectureCount = await Lecture.countDocuments({
+        const lectureCount = await Lecture.countDocuments(excludeDaije({
           organizationId: organization._id
-        });
+        }, blocked));
         
         return {
           ...organization.toObject(),
@@ -63,13 +65,14 @@ router.get('/with-active-lectures', optionalAuth, async (req, res) => {
     
     const organizations = await Organization.find().sort({ name: 1 });
     
+    const blocked = await blockedDaijaIds();
     const organizationsWithLectures = await Promise.all(
       organizations.map(async (organization) => {
-        const lectures = await Lecture.find({ 
+        const lectures = await Lecture.find(excludeDaije({ 
           organization: organization._id, 
           status: 'approved',
           date: { $gte: new Date() }
-        }).sort({ date: 1 });
+        }, blocked)).sort({ date: 1 });
         
         return {
           ...organization.toObject(),
@@ -165,11 +168,12 @@ router.get('/', optionalAuth, async (req, res) => {
     const organizations = await Organization.find({ status: 'approved' }).sort({ name: 1 });
     logger.info(`Found ${organizations.length} approved organizations`);
     
+    const blocked = await blockedDaijaIds();
     const organizationsWithLectureCount = await Promise.all(
       organizations.map(async (organization) => {
-        const lectureCount = await Lecture.countDocuments({
+        const lectureCount = await Lecture.countDocuments(excludeDaije({
           organizationId: organization._id
-        });
+        }, blocked));
         
         return {
           ...organization.toObject(),

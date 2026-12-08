@@ -194,3 +194,16 @@ describe('ime predavača bez profila', () => {
     expect(svg).toContain('Jakub Alagić');
   });
 });
+
+test('approve za blokiranog predavača → 400, kandidat ostaje na čekanju', async () => {
+  const blocked = await Daija.create({ name: 'Nurudin Bektaš', title: 'dr', status: 'approved', blocked: true });
+  const byName = await mk({ matchedDaijaId: undefined, extracted: { title: 'Kitabu Tevhid', date: '2999-01-01', city: 'Tuzla', daijaName: 'Nurudin Bektas' } });
+  const byId = await mk({ matchedDaijaId: blocked._id });
+  for (const c of [byName, byId]) {
+    const res = await api('post', `/${c._id}/approve`).send({});
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Predavač je blokiran');
+    expect((await ScrapedLecture.findById(c._id).lean()).status).toBe('pending');
+  }
+  expect(await Lecture.countDocuments()).toBe(0);
+});

@@ -21,7 +21,8 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       const extracted = await deps.extract({
         item: { text: post.text, postedAt: new Date(post.postedAt * 1000) },
         orgName: pageOrg?.name?.trim() || post.handle,
-        daijaNames: snapshot.daije.map((d) => d.name),
+        // I blokirani, da im se ime tačno prepozna prije preskakanja
+        daijaNames: [...snapshot.daije, ...(snapshot.blockedDaije || [])].map((d) => d.name),
         imageBuffer
       });
       // Organizator s plakata ima prednost: stranice dijele i tuđe objave
@@ -38,8 +39,9 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       const daija = matchDaija(extracted.daijaName, snapshot.daije);
       // Jedan po jedan: dvostruki zapis istog imena ne smije poništiti pogodak
       const rejectedDaija = (snapshot.rejectedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
+      const blockedDaija = (snapshot.blockedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
       let { action, reasons } = decide({
-        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija
+        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija, blockedDaija
       });
 
       if (action === 'publish' && published >= maxPublish) {
@@ -64,6 +66,12 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       items.push({ post, action, reasons, extracted: final, daija, org });
       if (confirm) done.push(post.key);
     } catch (error) {
+      // Istekao FB link slike se ne može obnoviti: ponavljanje bi vraćalo istu grešku
+      if (post.key.startsWith('fb:') && error.response?.status === 403) {
+        items.push({ post, action: 'skip', reasons: ['link slike je istekao'] });
+        if (confirm) done.push(post.key);
+        continue;
+      }
       items.push({ post, action: 'error', reasons: [error.message] });
     }
   }

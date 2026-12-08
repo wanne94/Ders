@@ -33,7 +33,7 @@ router.get('/public', optionalAuth, async (req, res) => {
   try {
     logger.info('Fetching public daije for dashboard');
     
-    const daije = await Daija.find({ status: 'approved' }).sort({ name: 1 });
+    const daije = await Daija.find({ status: 'approved', blocked: { $ne: true } }).sort({ name: 1 });
     logger.info(`Found ${daije.length} approved daije for public endpoint`);
     
     const daijeWithLectureCount = await Promise.all(
@@ -62,7 +62,7 @@ router.get('/with-active-lectures', optionalAuth, async (req, res) => {
   try {
     logger.info('Fetching daije with active lectures');
     
-    const daije = await Daija.find().sort({ name: 1 });
+    const daije = await Daija.find({ blocked: { $ne: true } }).sort({ name: 1 });
     
     const daijeWithLectures = await Promise.all(
       daije.map(async (daija) => {
@@ -163,7 +163,7 @@ router.post('/bulk/delete', authenticateToken, isAdminOrSuperAdmin, async (req, 
 router.get('/', optionalAuth, async (req, res) => {
   try {
     logger.info('Fetching all daije');
-    const daije = await Daija.find({ status: 'approved' }).sort({ name: 1 });
+    const daije = await Daija.find({ status: 'approved', blocked: { $ne: true } }).sort({ name: 1 });
     logger.info(`Found ${daije.length} approved daije`);
     
     const daijeWithLectureCount = await Promise.all(
@@ -200,6 +200,7 @@ router.get('/search', optionalAuth, async (req, res) => {
     
     const daije = await Daija.find({ 
       status: 'approved',
+      blocked: { $ne: true },
       $text: { $search: query.trim() }
     }, {
       score: { $meta: 'textScore' }
@@ -227,7 +228,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
     logger.info('Fetching daija by ID:', req.params.id);
     const daija = await Daija.findById(req.params.id);
     
-    if (!daija) {
+    if (!daija || daija.blocked) {
       logger.warn('Daija not found:', req.params.id);
       return res.status(404).json({ message: 'Daija nije pronađena' });
     }

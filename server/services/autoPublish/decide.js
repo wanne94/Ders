@@ -72,12 +72,14 @@ function compare({ extracted, daija, org, lectures }) {
 
 // relaxed (samo uvoz prošlih predavanja, termini prije `before`): bez vremena i predavača iz baze
 // se ipak objavljuje; "Halka Kur'ana" poznate organizacije i bez predavača i kao ponavljajući termin
-function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false }) {
+function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false, blockedDaija = false }) {
   const e = extracted;
   const halka = relaxed && /halk/i.test(e.title || '');
   const cancelled = e.cancelled || CANCEL_WORDS.test(text || '');
   const skip = (reason) => ({ action: 'skip', reasons: [reason] });
   if (!e.isLecture && !e.cancelled) return skip('nije najava predavanja');
+  // Tiho: preskočeno se ne upisuje, pa nema ni kandidata u adminu
+  if (blockedDaija) return skip('predavač je blokiran');
   if (!e.date) return skip('nema određen datum');
   if (e.date < now.date || (e.date === now.date && e.time && e.time <= now.time)) return skip('termin je prošao');
 
