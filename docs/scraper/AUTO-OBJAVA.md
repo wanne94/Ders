@@ -6,23 +6,21 @@ Uključeno 2026-11-30. **Radi s lokalnog računara** (WSL). VPS cron je ugašen 
 
 | Vrijeme | Šta se dešava |
 |---|---|
-| 10:00, 15:00, 22:30 | TG pa FB dohvat (`server/scripts/cron/tg.sh`, `fb.sh`; tu su i liste izvora) |
-| 10:35, 15:35, 23:05 | `server/scripts/auto-publish.js --confirm` |
+| 10:00, 15:00, 22:30 | `server/scripts/cron/all.sh`: TG pa FB dohvat (`tg.sh`, `fb.sh`; tu su i liste izvora), pa odmah `server/scripts/auto-publish.js --confirm` |
 
 - Cron radi samo dok je računar upaljen i WSL pokrenut. Propušteni termin se ne nadoknađuje.
 - Rezultati dohvata: `server/scripts/fb-poc-output/`, `tg-poc-output/` (`run-*.json`, `summary.log`).
 - Log dohvata `server/scripts/auto-publish-state/fetch.log`, log objave `cron.log`. Stanje: `state.json` u istom folderu (ne brisati; ako nestane, pokrenuti `--init`, što sve dosad dohvaćeno označi kao obrađeno).
-- **Zaustavljanje objave:** `touch server/scripts/auto-publish-state/STOP`, ili obrisati cron redove `ders-auto-publish`. Za gašenje dohvata obrisati redove `ders-scraper-fetch`.
+- **Zaustavljanje objave:** `touch server/scripts/auto-publish-state/STOP` (dohvat i dalje radi). Za gašenje svega obrisati cron redove `ders-scraper`.
 - Dry-run: `node server/scripts/auto-publish.js` (ne upisuje, ali Claude API se naplaćuje).
 - Obrađuju se još neviđene objave stare do 30 dana (`--hours`, default 720), da najava ne propadne ako objava nekoliko dana stoji. Prošli termini se preskaču.
 - Ključ `ANTHROPIC_API_KEY` je u `server/.env.development`. Lokalni upis ide preko SSH.
-- `PATH` u cron redu mora sadržavati nvm `node`, jer ga `tg.sh` i `fb.sh` zovu po imenu. Nakon promjene verzije Node-a ažurirati redove.
+- `PATH` u cron redu mora sadržavati nvm `node`, jer ga skripte zovu po imenu. Nakon promjene verzije Node-a ažurirati redove.
+- Dohvat i objava su do 2026-12-08 bili odvojeni cron redovi s razmakom od 35 minuta. Sada objava kreće čim dohvat završi (oko 5 minuta), i kad dohvat padne. Lockovi su ostali odvojeni (`ders-scraper-fetch`, `ders-auto-publish`).
 
 ```cron
-0 10,15 * * * cd <repo> && PATH=<node-bin>:/usr/bin:/bin /usr/bin/flock -n /tmp/ders-scraper-fetch.lock /bin/sh -c 'timeout 10m sh server/scripts/cron/tg.sh; timeout 25m sh server/scripts/cron/fb.sh' >> server/scripts/auto-publish-state/fetch.log 2>&1 # ders-scraper-fetch
-30 22 * * * cd <repo> && PATH=<node-bin>:/usr/bin:/bin /usr/bin/flock -n /tmp/ders-scraper-fetch.lock /bin/sh -c 'timeout 10m sh server/scripts/cron/tg.sh; timeout 25m sh server/scripts/cron/fb.sh' >> server/scripts/auto-publish-state/fetch.log 2>&1 # ders-scraper-fetch
-35 10,15 * * * cd <repo> && PATH=<node-bin>:/usr/bin:/bin /usr/bin/flock -n /tmp/ders-auto-publish.lock /usr/bin/timeout 20m node server/scripts/auto-publish.js --confirm >> server/scripts/auto-publish-state/cron.log 2>&1 # ders-auto-publish
-5 23 * * * cd <repo> && PATH=<node-bin>:/usr/bin:/bin /usr/bin/flock -n /tmp/ders-auto-publish.lock /usr/bin/timeout 20m node server/scripts/auto-publish.js --confirm >> server/scripts/auto-publish-state/cron.log 2>&1 # ders-auto-publish
+0 10,15 * * * cd <repo> && PATH=<node-bin>:/usr/bin:/bin /bin/sh server/scripts/cron/all.sh >> server/scripts/auto-publish-state/fetch.log 2>&1 # ders-scraper
+30 22 * * * cd <repo> && PATH=<node-bin>:/usr/bin:/bin /bin/sh server/scripts/cron/all.sh >> server/scripts/auto-publish-state/fetch.log 2>&1 # ders-scraper
 ```
 
 ## Uvoz prošlih predavanja (backfill)
