@@ -63,7 +63,15 @@ describe('decide', () => {
     expect(decide(ctx({ extracted: cleaned }))).toEqual({ action: 'publish', reasons: [] });
   });
 
-  test('današnji termin bez satnice poslije podne čeka admina, ujutro se objavljuje', () => {
+  test('današnji termin poslije namaza: objavljuje se dok namaz nije nastupio, poslije se preskače', () => {
+    const today = extracted({ date: '2026-12-01', time: '', afterPrayer: 'jacija' });
+    const at = (time, prayerTime) => decide(ctx({ extracted: today, now: { date: '2026-12-01', time }, prayerTime }));
+    expect(at('15:40', '17:52')).toEqual({ action: 'publish', reasons: [] });
+    expect(at('17:52', '17:52')).toEqual({ action: 'skip', reasons: ['termin je prošao'] });
+    expect(at('23:05', '17:52')).toEqual({ action: 'skip', reasons: ['termin je prošao'] });
+  });
+
+  test('današnji termin bez satnice i bez poznatog vremena namaza: poslije podne čeka admina', () => {
     const today = extracted({ date: '2026-12-01', time: '', afterPrayer: 'jacija' });
     expect(decide(ctx({ extracted: today })).action).toBe('publish');
     expect(decide(ctx({ extracted: today, now: { date: '2026-12-01', time: '20:40' } })).action).toBe('review');
@@ -181,6 +189,20 @@ describe('run', () => {
     expect(d.apply).toHaveBeenCalledTimes(1);
     expect(result.items.map((i) => i.action)).toEqual(['publish', 'duplicate']);
     expect(result.done).toEqual(['a', 'b']);
+  });
+
+  test('vrijeme namaza se traži samo za današnji termin bez satnice', async () => {
+    const prayerTime = jest.fn(async () => '17:52');
+    const today = extracted({ date: NOW.date, time: '', afterPrayer: 'jacija' });
+    const d = deps({ prayerTime, extract: jest.fn(async () => today) });
+    const result = await go([post('a')], d, { now: { date: NOW.date, time: '15:40' } });
+    expect(prayerTime).toHaveBeenCalledWith({ city: 'Ilidža', date: new Date('2026-12-01T00:00:00.000Z'), prayer: 'jacija' });
+    expect(result.items[0].action).toBe('publish');
+    expect((await go([post('b')], d, { now: { date: NOW.date, time: '23:05' } })).items[0].action).toBe('skip');
+
+    const later = deps({ prayerTime: jest.fn() });
+    await go([post('c')], later);
+    expect(later.prayerTime).not.toHaveBeenCalled();
   });
 
   test('dry-run ništa ne upisuje i ništa ne označava', async () => {

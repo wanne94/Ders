@@ -46,6 +46,7 @@ flock -n /tmp/ders-auto-publish.lock node server/scripts/backfill-past.js --from
 - Ni datum ni dan na plakatu: ručni pregled.
 - Sat ili namaz ("u 20h", "nakon jacije"): s plakata, a ako ga tamo nema, iz teksta objave.
 - Ako se plakat i tekst razlikuju: vrijedi plakat, a predavanje ide na ručni pregled.
+- Današnji termin: objavljuje se dok nije počeo. Za "poslije <namaza>" početak je vrijeme tog namaza s vaktija.ba; kad je prošlo, najava se preskače (`termin je prošao`). Ako vrijeme namaza nije dostupno, poslije 12:00 ide na ručni pregled.
 - Jasne najave objavljuju se same. Nejasne čekaju na `https://ders.ba/admin/scraped`, s razlogom u napomeni. Pravila su u `server/services/autoPublish/decide.js`.
 - Grad: ako ga nema ni na plakatu, ni u tekstu, ni kod organizacije, uzima se iz ranijih predavanja iste adrese, samo kad adresa ima broj i sva imaju isti grad. Napomena na kandidatu to bilježi.
 - Naslov `OTKAZANO: ...` na čekanju: **ne odobravati** (nastalo bi novo predavanje), nego ručno provjeriti postojeće. Skripta ne mijenja i ne briše predavanja. Otkazivanje objavljeno nakon početka termina se preskače.

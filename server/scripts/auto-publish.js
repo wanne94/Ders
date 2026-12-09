@@ -16,6 +16,7 @@ const { downloadImage } = require('../services/imageService');
 const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
 const { run } = require('../services/autoPublish/run');
 const { buildScript, MARKER } = require('../services/autoPublish/remote');
+const { getPrayerTime } = require('../services/prayerTimes');
 
 function settings(env) {
   const sshTarget = 'root@76.13.133.55';
@@ -110,6 +111,7 @@ async function main() {
     deps: {
       download: (post) => downloadImageFor(post, { download: downloadImage }),
       extract: (args) => extractLecture(anthropic, args),
+      prayerTime: (args) => getPrayerTime(args),
       apply: async ({ imageBuffer, daija, org, ...item }) => {
         const out = await remote(transport, {
           ...item, op: 'apply', daijaId: daija?._id, org: org || null, imageBase64: imageBuffer?.toString('base64') || null

@@ -40,8 +40,14 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       // Jedan po jedan: dvostruki zapis istog imena ne smije poništiti pogodak
       const rejectedDaija = (snapshot.rejectedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
       const blockedDaija = (snapshot.blockedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
+      // Današnji termin "poslije <namaza>": vrijeme namaza govori je li već prošao
+      const prayerTime = deps.prayerTime && extracted.date === now.date && !extracted.time && extracted.afterPrayer
+        ? await deps.prayerTime({
+          city: extracted.city || org?.city, date: new Date(`${extracted.date}T00:00:00.000Z`), prayer: extracted.afterPrayer
+        })
+        : null;
       let { action, reasons } = decide({
-        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija, blockedDaija
+        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija, blockedDaija, prayerTime
       });
 
       if (action === 'publish' && published >= maxPublish) {

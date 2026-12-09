@@ -72,8 +72,10 @@ function compare({ extracted, daija, org, lectures }) {
 
 // relaxed (samo uvoz prošlih predavanja, termini prije `before`): bez vremena i predavača iz baze
 // se ipak objavljuje; "Halka Kur'ana" poznate organizacije i bez predavača i kao ponavljajući termin
-function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false, blockedDaija = false }) {
+function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false, blockedDaija = false, prayerTime = null }) {
   const e = extracted;
+  // Početak termina: satnica, a za "poslije <namaza>" vrijeme tog namaza (ako je poznato)
+  const start = e.time || prayerTime;
   const halka = relaxed && /halk/i.test(e.title || '');
   const cancelled = e.cancelled || CANCEL_WORDS.test(text || '');
   const skip = (reason) => ({ action: 'skip', reasons: [reason] });
@@ -81,7 +83,7 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
   // Tiho: preskočeno se ne upisuje, pa nema ni kandidata u adminu
   if (blockedDaija) return skip('predavač je blokiran');
   if (!e.date) return skip('nema određen datum');
-  if (e.date < now.date || (e.date === now.date && e.time && e.time <= now.time)) return skip('termin je prošao');
+  if (e.date < now.date || (e.date === now.date && start && start <= now.time)) return skip('termin je prošao');
 
   if (relaxed && !(e.date < before)) return skip('nije prošli termin');
 
@@ -98,7 +100,7 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
     [rejectedDaija, `predavač "${e.daijaName}" je ranije odbijen`],
     [!e.city && !org?.city, 'nema grada'],
     [!relaxed && !e.time && !e.afterPrayer, 'nema vremena'],
-    [e.date === now.date && !e.time && now.time >= '12:00', 'današnji termin bez satnice, možda je već počeo'],
+    [e.date === now.date && !start && now.time >= '12:00', 'današnji termin bez satnice, možda je već počeo'],
     [!org && !e.organizationName, 'nema organizatora'],
     [!hasImage, 'nema plakata'],
     [hasImage && !e.dateOnPoster, 'ni datum ni dan nisu na plakatu']
