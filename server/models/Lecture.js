@@ -2,7 +2,12 @@ const mongoose = require('mongoose');
 
 const lectureSchema = new mongoose.Schema({
   title: { type: String, trim: true, maxlength: 120 },
+  // Glavni predavač; kod više predavača to je prvi iz `daijaIds`
   daija: { type: mongoose.Schema.Types.ObjectId, ref: 'Daija' },
+  // Svi predavači s profilom, kad ih je više
+  daijaIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Daija' }],
+  // Predavači bez profila koji gostuju uz one iz `daijaIds`
+  customSpeakers: [{ type: String, trim: true }],
   // Ime predavača koji nema profil daije
   daijaName: { type: String, trim: true },
   organization: { type: String, trim: true },
@@ -21,5 +26,6 @@ const lectureSchema = new mongoose.Schema({
 // Index za sortiranje po datumu
 lectureSchema.index({ date: 1 });
 lectureSchema.index({ organizationId: 1 });
+lectureSchema.index({ daijaIds: 1 });
 
 module.exports = mongoose.model('Lecture', lectureSchema);

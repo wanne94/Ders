@@ -1,8 +1,15 @@
 import { formatDaijaTitle } from './index';
 
 // Predavač: profil daije, inače ime upisano na predavanju
+// Svi predavači: profili iz `daijaIds` (ili `daija`), pa gosti bez profila; inače upisano ime
 export const getLecturerName = (lecture) => {
-  if (lecture?.daija?.name) return formatDaijaTitle(lecture.daija.name, lecture.daija.title);
+  const profiles = (lecture?.daijaIds || []).filter((d) => d?.name);
+  if (!profiles.length && lecture?.daija?.name) profiles.push(lecture.daija);
+  const names = [
+    ...profiles.map((d) => formatDaijaTitle(d.name, d.title)),
+    ...(lecture?.customSpeakers || []).filter(Boolean)
+  ];
+  if (names.length) return names.join(', ');
   return lecture?.daijaName || lecture?.speaker || '';
 };
 
@@ -13,7 +20,8 @@ export const getOrganizationId = (lecture) =>
   lecture?.organizationId?._id || lecture?.organizationId || null;
 
 export const filterDaijaIdsWithLectures = (lectures) => new Set(
-  (lectures || []).map((lecture) => lecture?.daija?._id || lecture?.daija).filter(Boolean)
+  (lectures || []).flatMap((lecture) => [lecture?.daija, ...(lecture?.daijaIds || [])])
+    .map((d) => d?._id || d).filter(Boolean)
 );
 
 // Ručno upisan naziv više ne pripada ranije vezanom udruženju

@@ -124,6 +124,25 @@ export const getDaijaTitleLabel = (title) => {
   return DAIJA_TITLE_LABELS[key] || title || '';
 };
 
+// Predavači predavanja redom: profili iz `daijaIds` (ili `daija`), pa gosti bez profila.
+// Ako nema nijednog, ime upisano uz predavanje. Vraća [{ _id?, name }].
+export const getLecturers = (lecture) => {
+  if (!lecture) return [];
+  const profiles = (lecture.daijaIds || []).filter((d) => d && typeof d === 'object' && d.name);
+  if (!profiles.length && lecture.daija?.name) profiles.push(lecture.daija);
+  const list = [
+    ...profiles.map((d) => ({ _id: d._id, name: formatDaijaTitle(d.name, d.title) })),
+    ...(lecture.customSpeakers || []).filter(Boolean).map((name) => ({ name }))
+  ];
+  if (list.length) return list;
+  const name = lecture.daijaName || lecture.speaker;
+  return name ? [{ name }] : [];
+};
+
+// Da li predavanje drži ova daija (glavni predavač ili jedan od više njih)
+export const hasLecturer = (lecture, daijaId) =>
+  [lecture?.daija, ...(lecture?.daijaIds || [])].some((d) => d && String(d._id || d) === String(daijaId));
+
 // Daija title formatting utility
 export const formatDaijaTitle = (name, title) => {
   // If no name, return empty string

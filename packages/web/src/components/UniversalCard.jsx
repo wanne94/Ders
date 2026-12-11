@@ -7,7 +7,7 @@ import { MapPin, Building2, Clock, Calendar, User, Briefcase, GraduationCap, Cal
 import { formatDateWithDay, generateLectureSlug, generateDaijaSlug, generateOrganizationSlug, calculateLectureStatus, formatLectureTime } from '../utils/dataHelpers';
 import CancelledOverlay from './CancelledOverlay';
 import { getImageUrl, getImageFallbackUrl, getDefaultLectureImage, getDefaultDaijaImage, getDefaultOrganizationImage } from '@/utils/imageUtils';
-import { formatDaijaTitle, generateSlug, generateLectureUrl, getDaijaTitleLabel } from '../utils';
+import { formatDaijaTitle, generateSlug, generateLectureUrl, getDaijaTitleLabel, getLecturers } from '../utils';
 import { logLectureView, logDaijaProfileView, logOrganizationView } from '@/services/analytics';
 
 const UniversalCard = React.memo(({ data }) => {
@@ -91,13 +91,9 @@ const UniversalCard = React.memo(({ data }) => {
           isPastLecture,
           statusInfo,
           infoItems: [
-            // Handle multiple daijas
-            data.daijaIds && data.daijaIds.length > 1 
-              ? { icon: User, text: `${data.daijaIds.length} Predavača` }
-              : data.daija && typeof data.daija === 'object' 
-                ? { icon: User, text: formatDaijaTitle(data.daija.name, data.daija.title) }
-                : data.daijaName || data.speaker ? { icon: User, text: data.daijaName || data.speaker }
-                : null,
+            getLecturers(data).length
+              ? { icon: User, text: getLecturers(data).map((l) => l.name).join(', ') }
+              : null,
             // Handle organization display - check all possible organization data sources
             (() => {
               // First check if we have organization as a string

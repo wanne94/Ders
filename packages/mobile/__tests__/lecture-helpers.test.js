@@ -15,6 +15,21 @@ describe('getLecturerName', () => {
   });
 });
 
+describe('više predavača', () => {
+  const pezic = { _id: 'a1', name: 'Elvedin Pezić' };
+  const karic = { _id: 'b2', name: 'Sengor Karić' };
+
+  test('profili pa gosti bez profila, odvojeni zarezom', () => {
+    expect(getLecturerName({ daija: pezic, daijaIds: [pezic, karic], customSpeakers: ['Armin Jahić'], daijaName: 'Elvedin Pezić' }))
+      .toBe('Elvedin Pezić, Sengor Karić, Armin Jahić');
+  });
+
+  test('daija sa predavanjima uključuje i one iz daijaIds', () => {
+    expect([...filterDaijaIdsWithLectures([{ daija: pezic, daijaIds: [pezic, karic] }, { daija: 'c3' }])])
+      .toEqual(['a1', 'b2', 'c3']);
+  });
+});
+
 describe('organizator', () => {
   test('naziv: tekst iz predavanja, inače naziv popunjene organizacije', () => {
     expect(getOrganizerName({ organization: 'Tekst', organizationId: { name: 'Baza' } })).toBe('Tekst');

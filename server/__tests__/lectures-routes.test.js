@@ -267,3 +267,45 @@ describe('blokiran predavač', () => {
     expect((await put({ title: 'novo' })).status).toBe(200);
   });
 });
+
+describe('više predavača', () => {
+  const put = (id, body) => request(app).put(`/api/lectures/${id}`).set('Authorization', adminToken()).send(body);
+  const future = () => new Date(Date.now() + 7 * 864e5).toISOString();
+  const post = (body) => request(app).post('/api/lectures').set('Authorization', adminToken())
+    .send({ title: 't', image: '/x.webp', date: future(), ...body });
+
+  test('POST: prvi iz daijaIds je glavni, gosti bez profila se čuvaju', async () => {
+    const [a, b] = [await mkDaija('Prvi'), await mkDaija('Drugi')];
+    const res = await post({ daijaIds: [String(a._id), String(b._id), String(a._id)], customSpeakers: ['Armin Jahić', ' '] });
+    expect(res.status).toBe(201);
+    const saved = await Lecture.findById(res.body.lecture._id).lean();
+    expect(String(saved.daija)).toBe(String(a._id));
+    expect(saved.daijaIds.map(String)).toEqual([String(a._id), String(b._id)]);
+    expect(saved.customSpeakers).toEqual(['Armin Jahić']);
+  });
+
+  test('predavanje se vidi kod svakog predavača i vraća popunjene profile', async () => {
+    const [a, b] = [await mkDaija('Prvi'), await mkDaija('Drugi')];
+    await mkLecture({ title: 'zajedničko', daija: a._id, daijaIds: [a._id, b._id] });
+    const { body } = await request(app).get(`/api/lectures/daija/${b._id}`);
+    expect(body.map((l) => l.title)).toEqual(['zajedničko']);
+    expect(body[0].daijaIds.map((d) => d.name)).toEqual(['Prvi', 'Drugi']);
+  });
+
+  test('PUT: nova lista mijenja glavnog; prazna lista uz daija ga ne briše', async () => {
+    const [a, b] = [await mkDaija('Prvi'), await mkDaija('Drugi')];
+    const { _id } = await mkLecture({ daija: a._id });
+    await put(_id, { daijaIds: [String(b._id), String(a._id)] });
+    expect(String((await Lecture.findById(_id).lean()).daija)).toBe(String(b._id));
+    await put(_id, { daija: { _id: String(b._id) }, daijaIds: [] });
+    expect((await Lecture.findById(_id).lean()).daijaIds.map(String)).toEqual([String(b._id)]);
+  });
+
+  test('blokiran gost u daijaIds skriva predavanje i odbija unos', async () => {
+    const a = await mkDaija('Prvi');
+    const blocked = await Daija.create({ name: 'Nurudin Bektaš', title: 'dr', status: 'approved', blocked: true });
+    await mkLecture({ title: 'skriveno', daija: a._id, daijaIds: [a._id, blocked._id] });
+    expect((await request(app).get('/api/lectures/public')).body).toEqual([]);
+    expect((await post({ daijaIds: [String(a._id), String(blocked._id)] })).status).toBe(400);
+  });
+});

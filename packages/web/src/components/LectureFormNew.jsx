@@ -77,8 +77,9 @@ const LectureFormNew = ({ open, onClose, onSuccess, lecture: existingLecture }) 
       setShowSeminarOptions(existingLecture.isSeminar || false);
       
       // Provjeri da li postojeće predavanje ima više daija
-      const daijaIds = existingLecture.daijaIds || [];
-      const customSpeakers = existingLecture.customSpeakers || [];
+      // Iz API-ja dolaze populate-ovani profili, a forma radi s ID-evima
+      const daijaIds = (existingLecture.daijaIds || []).map((d) => d?._id || d);
+      const customSpeakers = [...(existingLecture.customSpeakers || [])];
       
       // Ako nema novo polje daijaIds, koristi staru logiku
       if (daijaIds.length === 0 && existingLecture.daija) {

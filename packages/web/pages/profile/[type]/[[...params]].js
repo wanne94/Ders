@@ -65,7 +65,7 @@ import SkeletonGrid from '@/components/SkeletonGrid';
 import { predavanjaService, daijeService, udruzenjaService } from '@/services';
 import { formatDateWithDay, formatLectureTime } from '@/utils/dataHelpers';
 import { getImageUrl, getDefaultLectureImage, getDefaultDaijaImage, getDefaultOrganizationImage } from '@/utils/imageUtils';
-import { formatDaijaTitle, generateSlug, generateLectureUrl, getSavedLectureUrl, getDaijaTitleLabel } from '@/utils';
+import { formatDaijaTitle, generateSlug, generateLectureUrl, getSavedLectureUrl, getDaijaTitleLabel, getLecturers, hasLecturer } from '@/utils';
 import { safeApiCall, normalizeToArray } from '@/utils/dataHelpers';
 import { downloadICS, addToGoogleCalendar } from '@/utils/calendarUtils';
 import { sortLecturesByStatus } from '@/helpers/sortingHelpers';
@@ -309,8 +309,7 @@ const ProfilePageContent = () => {
             // Check if lecture is by this daija
             if (lecture.daijaName === profile.name || 
                 lecture.speaker === profile.name ||
-                (lecture.daija && typeof lecture.daija === 'object' && lecture.daija._id === profile._id) ||
-                lecture.daija === profile._id) {
+                hasLecturer(lecture, profile._id)) {
               return false;
             }
           }
@@ -940,47 +939,28 @@ const ProfilePageContent = () => {
                         )}
 
                         {/* Speaker Card */}
-                        {type === 'lecture' && (profile.speaker || profile.daijaName || profile.daija || profile.daijaIds) && (
+                        {type === 'lecture' && getLecturers(profile).length > 0 && (
                           <Card className="bg-white/10 backdrop-blur-md border-white/20">
                             <CardHeader className="pb-3">
                               <CardTitle className="text-white text-sm font-medium flex items-center gap-2">
                                 <User className="h-4 w-4" />
-                                {profile.daijaIds && profile.daijaIds.length > 1 ? 'Predavači' : 'Predavač'}
+                                {getLecturers(profile).length > 1 ? 'Predavači' : 'Predavač'}
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="text-white">
-                              {/* Multiple daijas */}
-                              {profile.daijaIds && profile.daijaIds.length > 0 && typeof profile.daijaIds[0] === 'object' ? (
-                                <div className="space-y-2">
-                                  {profile.daijaIds.map((daija, index) => (
-                                    <div key={daija._id || index}>
-                                      {daija._id ? (
-                                        <Link href={`/profile/daija/${daija._id}`}>
-                                          <div className="text-lg font-medium hover:underline cursor-pointer transition-all hover:text-blue-200">
-                                            {formatDaijaTitle(daija.name, daija.title)}
-                                          </div>
-                                        </Link>
-                                      ) : (
-                                        <div className="text-lg font-medium">
-                                          {formatDaijaTitle(daija.name, daija.title)}
-                                        </div>
-                                      )}
-                                    </div>
-                                  ))}
-                                </div>
-                              ) : profile.daija && typeof profile.daija === 'object' && profile.daija._id ? (
-                                <Link href={`/profile/daija/${profile.daija._id}`}>
-                                  <div className="text-lg font-medium hover:underline cursor-pointer transition-all hover:text-blue-200">
-                                    {formatDaijaTitle(profile.daija.name, profile.daija.title)}
-                                  </div>
-                                </Link>
-                              ) : (
-                                <div className="text-lg font-medium">
-                                  {profile.daijaTitle && profile.daijaName 
-                                    ? `${profile.daijaTitle} ${profile.daijaName}`
-                                    : profile.daijaName || profile.speaker || ''}
-                                </div>
-                              )}
+                              <div className="space-y-2">
+                                {getLecturers(profile).map((lecturer, index) => (
+                                  lecturer._id ? (
+                                    <Link key={lecturer._id} href={`/profile/daija/${lecturer._id}`}>
+                                      <div className="text-lg font-medium hover:underline cursor-pointer transition-all hover:text-blue-200">
+                                        {lecturer.name}
+                                      </div>
+                                    </Link>
+                                  ) : (
+                                    <div key={`name-${index}`} className="text-lg font-medium">{lecturer.name}</div>
+                                  )
+                                ))}
+                              </div>
                             </CardContent>
                           </Card>
                         )}

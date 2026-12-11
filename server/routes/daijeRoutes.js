@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Daija = require('../models/Daija');
 const Lecture = require('../models/Lecture');
+const { byLecturer } = require('../services/lectureService');
 const Settings = require('../models/Settings');
 const winston = require('winston');
 
@@ -38,9 +39,9 @@ router.get('/public', optionalAuth, async (req, res) => {
     
     const daijeWithLectureCount = await Promise.all(
       daije.map(async (daija) => {
-        const lectureCount = await Lecture.countDocuments({ 
-          daija: daija._id,
-          $or: [{ status: 'approved' }, { status: { $exists: false } }], isCancelled: { $ne: true }
+        const lectureCount = await Lecture.countDocuments({
+          $and: [byLecturer(daija._id), { $or: [{ status: 'approved' }, { status: { $exists: false } }] }],
+          isCancelled: { $ne: true }
         });
         
         return {
@@ -168,9 +169,9 @@ router.get('/', optionalAuth, async (req, res) => {
     
     const daijeWithLectureCount = await Promise.all(
       daije.map(async (daija) => {
-        const lectureCount = await Lecture.countDocuments({ 
-          daija: daija._id,
-          $or: [{ status: 'approved' }, { status: { $exists: false } }], isCancelled: { $ne: true }
+        const lectureCount = await Lecture.countDocuments({
+          $and: [byLecturer(daija._id), { $or: [{ status: 'approved' }, { status: { $exists: false } }] }],
+          isCancelled: { $ne: true }
         });
         
         return {

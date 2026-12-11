@@ -152,10 +152,7 @@ const UniverzalCard = ({ data, onPress, style, isFollowing = false }) => {
       statusInfo,
       isCancelled,
       items: [
-        // Handle multiple daijas
-        data.daijaIds && data.daijaIds.length > 1
-          ? { icon: "Person", text: `${data.daijaIds.length} Predavača` }
-          : lecturer && { icon: "Person", text: lecturer },
+        lecturer && { icon: "Person", text: lecturer },
         organizer && { icon: 'Business', text: organizer },
         // Show date/time for all lectures including seminars
         data.isSeminar && data.date && data.endDate

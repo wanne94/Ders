@@ -543,7 +543,7 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
             </View>
           )}
 
-          {type === 'lecture' && (profile.daijaIds?.length > 1 || getLecturerName(profile) !== '') && (
+          {type === 'lecture' && getLecturerName(profile) !== '' && (
             <TouchableOpacity
               style={styles.metaItem}
               disabled={!profile.daija?._id || !onProfileOpen}
@@ -551,9 +551,7 @@ const UniversalProfile = ({ data, type, onBack, onProfileOpen, onAdd, user, isAu
             >
               <Ionicons name="person" size={16} color="white" />
               <Text style={[styles.metaText, profile.daija?._id && styles.metaLink]}>
-                {profile.daijaIds && profile.daijaIds.length > 1 
-                  ? `${profile.daijaIds.length} Predavača`
-                  : getLecturerName(profile)}
+                {getLecturerName(profile)}
               </Text>
             </TouchableOpacity>
           )}

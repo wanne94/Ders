@@ -1835,7 +1835,7 @@ app.get('/api/admin/organizations', authenticateToken, isModeratorOrHigher, asyn
 app.get('/api/admin/lectures/daija/:daijaId', authenticateToken, isModeratorOrHigher, async (req, res) => {
   try {
     logger.info('Admin fetching all lectures by daija ID:', req.params.daijaId);
-    const lectures = await Lecture.find({ daija: req.params.daijaId })
+    const lectures = await Lecture.find({ $or: [{ daija: req.params.daijaId }, { daijaIds: req.params.daijaId }] })
       .populate('createdBy', 'firstName lastName email');
     logger.info(`Found ${lectures.length} lectures for daija (admin):`, req.params.daijaId);
     

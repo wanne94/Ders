@@ -9,13 +9,14 @@ const blockedDaije = () => Daija.find({ blocked: true }).select('name').lean();
 const blockedDaijaIds = async () => (await blockedDaije()).map((d) => d._id);
 
 // Filter predavanja bez blokiranih; `ids` se prosljeđuje kad se isti spisak koristi više puta
-const excludeDaije = (filter, ids) => (ids.length ? { $and: [filter, { daija: { $nin: ids } }] } : filter);
+const excludeDaije = (filter, ids) => (ids.length ? { $and: [filter, { daija: { $nin: ids } }, { daijaIds: { $nin: ids } }] } : filter);
 const withoutBlocked = async (filter = {}) => excludeDaije(filter, await blockedDaijaIds());
 
 // Po ID-u profila ili po imenu (isto poređenje kao pri prepoznavanju predavača iz objave)
-async function isBlockedLecturer({ daija, daijaName } = {}) {
+async function isBlockedLecturer({ daija, daijaIds = [], daijaName } = {}) {
   const blocked = await blockedDaije();
-  if (daija && blocked.some((d) => String(d._id) === String(daija._id || daija))) return true;
+  const ids = [daija, ...daijaIds].filter(Boolean).map((d) => String(d._id || d));
+  if (blocked.some((d) => ids.includes(String(d._id)))) return true;
   // Jedan po jedan: dvostruki zapis istog imena ne smije poništiti pogodak
   return blocked.some((d) => matchDaija(daijaName, [d]));
 }
@@ -45,7 +46,7 @@ async function blockDaija(nameOrId, { confirm = false, unblock = false } = {}) {
   const waiting = await ScrapedLecture.find({ status: 'pending' }).select('matchedDaijaId extracted.daijaName').lean();
   const report = {
     daija,
-    lectures: await Lecture.countDocuments({ daija: daija._id }),
+    lectures: await Lecture.countDocuments({ $or: [{ daija: daija._id }, { daijaIds: daija._id }] }),
     nameOnly,
     pending: waiting.filter((s) => String(s.matchedDaijaId) === String(daija._id) || matchDaija(s.extracted?.daijaName, [daija])).length,
     applied: false
