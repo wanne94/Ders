@@ -36,4 +36,6 @@ exec node server/scripts/fb-poc.js \
   'https://www.facebook.com/udruzenjebejan' \
   'https://www.facebook.com/profile.php?id=61572580945400' \
   'https://www.facebook.com/BedemGracanica.selo' \
+  'https://www.facebook.com/UGBedemTesanj' \
+  'https://www.facebook.com/sultan70101' \
   "$@"

@@ -4,7 +4,7 @@ Preuzeto 2026-11-30 s `https://hajnaders.ba/api/organizatori` (stranica https://
 
 **Samo popis.** Scraper ga ne koristi. Linkovi nisu otvarani ni provjereni, a dozvola za dohvat nije potvrđena.
 
-Organizatora: 42. Facebook: 33, Telegram: 19, Instagram: 4, web: 2. Bez ijednog linka: 0.
+Organizatora: 43. Facebook: 35, Telegram: 19, Instagram: 5, web: 2. Bez ijednog linka: 0.
 
 | Organizator | Grad | Facebook | Telegram | Instagram | Web |
 |---|---|---|---|---|---|
@@ -22,7 +22,7 @@ Organizatora: 42. Facebook: 33, Telegram: 19, Instagram: 4, web: 2. Bez ijednog 
 | Udruženje Krug | Ilidža | <https://www.facebook.com/share/17JLWrLfs7/?mibextid=wwXIfr> | <https://t.me/ugkrug> | — | — |
 | UG Alternativa | Ilidža | <https://www.facebook.com/udruzenjeAlternativa> | — | — | — |
 | Udruženje MISK Ilijaš | Ilijaš | — | <https://t.me/Ehlenbikum> | — | — |
-| Sultan | Jajce | — | <https://t.me/sultanjajce> | — | — |
+| Sultan | Jajce | <https://www.facebook.com/sultan70101> | <https://t.me/sultanjajce> | — | — |
 | Amber | Kakanj | <https://www.facebook.com/Ambre.Kakanj> | <https://t.me/amberkakanj> | — | — |
 | O.U. Murabitun | Kakanj | <https://www.facebook.com/murabitun.zenica/> | <https://t.me/oumurabitun> | — | <https://www.youtube.com/OUMurabitun> |
 | Elif | Kalesija | <https://www.facebook.com/ElifKalesija> | — | — | — |
@@ -50,3 +50,4 @@ Organizatora: 42. Facebook: 33, Telegram: 19, Instagram: 4, web: 2. Bez ijednog 
 | Udruženje Bejan | Sarajevo | <https://www.facebook.com/udruzenjebejan> | — | — | <https://www.bejan.ba> |
 | Udruženje Sahwa Željezno Polje | Žepče | <https://www.facebook.com/profile.php?id=61572580945400> | — | — | — |
 | Bedem | Živinice | <https://www.facebook.com/BedemGracanica.selo> | — | — | — |
+| U.G. Bedem Tešanj | Tešanj | <https://www.facebook.com/UGBedemTesanj> | — | <https://www.instagram.com/ug.bedem.tesanj> | — |
