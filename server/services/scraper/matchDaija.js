@@ -38,4 +38,10 @@ function matchDaija(name, daije) {
   return null;
 }
 
-module.exports = { personKey, matchDaija };
+// Isto prezime, uz dozvoljeno jedno pogrešno slovo kod dužih prezimena
+function sameSurname(a, b) {
+  const [x, y] = [a, b].map((name) => personKey(name).split(' ').pop());
+  return Boolean(x) && (x === y || (Math.min(x.length, y.length) >= 5 && isOneEdit(x, y)));
+}
+
+module.exports = { personKey, matchDaija, sameSurname };

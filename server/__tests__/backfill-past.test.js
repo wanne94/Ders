@@ -133,8 +133,7 @@ describe('decide relaxed (samo backfill)', () => {
   };
   const withE = (over) => ({ ...base, extracted: { ...base.extracted, ...over } });
 
-  test('redovna pravila ostaju: nepoznat predavač, bez teme i vremena idu na pregled', () => {
-    expect(decide(base).action).toBe('review');
+  test('redovna pravila ostaju: bez predavača i bez vremena idu na pregled', () => {
     expect(decide(withE({ title: '', daijaName: null })).action).toBe('review');
     expect(decide({ ...withE({ time: '' }), daija: { _id: 'd' } }).action).toBe('review');
   });

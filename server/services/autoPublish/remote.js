@@ -17,7 +17,7 @@ async function remoteMain(payload) {
     if (payload.op === 'snapshot') {
       const [lectures, allDaije, orgs, scraped, places] = await Promise.all([
         Lecture.find({ date: { $gte: new Date(`${payload.today}T00:00:00.000Z`) } })
-          .select('title date daija organization organizationId city').lean(),
+          .select('title date daija daijaIds daijaName organization organizationId city time prayer').lean(),
         // Dijeli se ispod, u JS-u: objavljeni model možda još nema polje `blocked`
         Daija.find().select('name status blocked').lean(),
         Organization.find({ status: { $nin: ['pending', 'rejected'] } }).select('name city address facebook').lean(),
@@ -28,7 +28,8 @@ async function remoteMain(payload) {
       // Kandidati na čekanju sprječavaju da ista najava s drugog izvora ponovo uđe
       const waiting = scraped.filter((s) => s.status === 'pending' && s.extracted?.date).map((s) => ({
         title: s.extracted.title, date: s.extracted.date, city: s.extracted.city,
-        organization: s.extracted.organizationName, organizationId: s.organizationId, daija: s.matchedDaijaId
+        organization: s.extracted.organizationName, organizationId: s.organizationId, daija: s.matchedDaijaId,
+        daijaName: s.extracted.daijaName, time: s.extracted.time, afterPrayer: s.extracted.afterPrayer
       }));
       const pick = (keep) => allDaije.filter(keep).map(({ _id, name }) => ({ _id, name }));
       const daije = pick((d) => !d.blocked && d.status !== 'rejected');

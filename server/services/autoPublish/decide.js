@@ -2,7 +2,7 @@
 const { normalizeSourceUrl } = require('../scraper/facebookUrl');
 const { personKey } = require('../scraper/matchDaija');
 
-const MIN_CONFIDENCE = 0.85;
+const MIN_CONFIDENCE = 0.8;
 const CANCEL_WORDS = /otkaz|odgo[dđ]|odga[dđ]|pomjer|prolong/i;
 const GENERIC = new Set(['udruzenje', 'udruzenja', 'ug', 'u', 'g', 'ou', 'o', 'omladinsko', 'islamsko', 'islamski',
   'centar', 'gradana', 'za', 'i', 'uoe']);
@@ -52,6 +52,18 @@ function cityFromAddress(address, places = []) {
 const same = (a, b) => Boolean(a) && Boolean(b) && String(a) === String(b);
 const sameText = (a, b) => orgKey(a).length > 0 && orgKey(a).join(' ') === orgKey(b).join(' ');
 
+// Početak za poređenje: satnica ili namaz; '' kad nije poznat
+const startKey = (l) => l.time || l.prayer || l.afterPrayer || '';
+
+// Predavač bez profila poredi se po imenu
+function sameLecturer(lecture, daija, name) {
+  if (daija) return [lecture.daija, ...(lecture.daijaIds || [])].some((id) => same(id, daija._id));
+  return same(personKey(lecture.daijaName), personKey(name));
+}
+
+// Nepotpuno ime ili više osoba u jednom polju
+const unclearName = (name) => !personKey(name).includes(' ') || /[,;&/+]|\s(i|te)\s/i.test(name);
+
 function compare({ extracted, daija, org, lectures }) {
   const organization = org?.name || extracted.organizationName;
   const city = extracted.city || org?.city;
@@ -59,24 +71,29 @@ function compare({ extracted, daija, org, lectures }) {
   for (const lecture of lectures.filter((l) => l.date === extracted.date)) {
     const sameOrg = same(lecture.organizationId, org?._id) || sameText(lecture.organization, organization);
     const sameCity = !city || !lecture.city || sameText(city, lecture.city);
+    const sameDaija = sameLecturer(lecture, daija, extracted.daijaName);
+    // Isti predavač ne može u isto vrijeme držati dva predavanja; nepoznato vrijeme nije dokaz
+    const sameSlot = sameDaija && same(startKey(lecture), startKey(extracted))
+      && (sameOrg || similarTitle(lecture.title, extracted.title));
     const generic = isGeneric(lecture.title) || isGeneric(extracted.title);
     const duplicate = generic
       ? words(lecture.title).join(' ') === words(extracted.title).join(' ')
-        && (sameOrg || (Boolean(city && lecture.city) && sameCity && same(lecture.daija, daija?._id)))
+        && (sameOrg || (Boolean(city && lecture.city) && sameCity && sameDaija))
       : similarTitle(lecture.title, extracted.title) && (sameOrg || sameCity);
-    if (duplicate) return 'duplicate';
-    if (sameOrg || same(lecture.daija, daija?._id)) related = true;
+    if (duplicate || sameSlot) return 'duplicate';
+    if (sameOrg || sameDaija) related = true;
   }
   return related ? 'related' : 'none';
 }
 
-// relaxed (samo uvoz prošlih predavanja, termini prije `before`): bez vremena i predavača iz baze
-// se ipak objavljuje; "Halka Kur'ana" poznate organizacije i bez predavača i kao ponavljajući termin
-function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false, blockedDaija = false, prayerTime = null }) {
+// Predavač bez profila objavljuje se samo s imenom, a halka poznate organizacije i bez predavača.
+// relaxed (samo uvoz prošlih predavanja, termini prije `before`): objavljuje se i bez vremena,
+// a halka i kao ponavljajući termin
+function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed = false, before, rejectedDaija = false, blockedDaija = false, blockedSurname = false, prayerTime = null }) {
   const e = extracted;
   // Početak termina: satnica, a za "poslije <namaza>" vrijeme tog namaza (ako je poznato)
   const start = e.time || prayerTime;
-  const halka = relaxed && /halk/i.test(e.title || '');
+  const halka = /halk/i.test(e.title || '');
   const cancelled = e.cancelled || CANCEL_WORDS.test(text || '');
   const skip = (reason) => ({ action: 'skip', reasons: [reason] });
   if (!e.isLecture && !e.cancelled) return skip('nije najava predavanja');
@@ -94,9 +111,11 @@ function decide({ extracted, text, daija, org, hasImage, lectures, now, relaxed 
     [cancelled, 'moguće otkazivanje ili pomjeranje termina'],
     [match !== 'none' && (cancelled || match === 'related'), 'na isti datum već postoji predavanje iste organizacije ili predavača'],
     [e.conflict, 'tekst i plakat se ne slažu'],
-    [e.recurring && !halka, 'ponavljajući termin'],
+    [e.recurring && !(relaxed && halka), 'ponavljajući termin'],
     [!(e.confidence >= MIN_CONFIDENCE), 'mala sigurnost prepoznavanja'],
-    [!daija && !(relaxed && (e.daijaName || (halka && org))), e.daijaName ? `predavač "${e.daijaName}" nije u bazi` : 'nema predavača'],
+    [!daija && !e.daijaName && !(halka && org), 'nema predavača'],
+    [!relaxed && !daija && e.daijaName && unclearName(e.daijaName), `ime predavača "${e.daijaName}" nije jasno`],
+    [!daija && blockedSurname, `predavač "${e.daijaName}" ima isto prezime kao blokirani predavač`],
     [rejectedDaija, `predavač "${e.daijaName}" je ranije odbijen`],
     [!e.city && !org?.city, 'nema grada'],
     [!relaxed && !e.time && !e.afterPrayer, 'nema vremena'],

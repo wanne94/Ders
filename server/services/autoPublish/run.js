@@ -1,5 +1,5 @@
 // Obrada novih objava: ekstrakcija, odluka, upis. `done` su ključevi koji se više ne obrađuju.
-const { matchDaija } = require('../scraper/matchDaija');
+const { matchDaija, sameSurname } = require('../scraper/matchDaija');
 const { decide, findOrg, cityFromAddress } = require('./decide');
 
 async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, before }) {
@@ -40,6 +40,8 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       // Jedan po jedan: dvostruki zapis istog imena ne smije poništiti pogodak
       const rejectedDaija = (snapshot.rejectedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
       const blockedDaija = (snapshot.blockedDaije || []).some((d) => matchDaija(extracted.daijaName, [d]));
+      // Pogrešno pročitano ime blokiranog ne smije proći kao novi predavač
+      const blockedSurname = (snapshot.blockedDaije || []).some((d) => sameSurname(extracted.daijaName, d.name));
       // Današnji termin "poslije <namaza>": vrijeme namaza govori je li već prošao
       const prayerTime = deps.prayerTime && extracted.date === now.date && !extracted.time && extracted.afterPrayer
         ? await deps.prayerTime({
@@ -47,7 +49,7 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
         })
         : null;
       let { action, reasons } = decide({
-        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija, blockedDaija, prayerTime
+        extracted, text: post.text, daija, org, hasImage: Boolean(imageBuffer), lectures, now, relaxed, before, rejectedDaija, blockedDaija, blockedSurname, prayerTime
       });
 
       if (action === 'publish' && published >= maxPublish) {
@@ -66,7 +68,8 @@ async function run({ posts, snapshot, deps, confirm, now, maxPublish, relaxed, b
       if (action === 'publish' || action === 'review') {
         lectures.push({
           title: extracted.title, date: extracted.date, city: extracted.city || org?.city,
-          organization: org?.name || extracted.organizationName, organizationId: org?._id, daija: daija?._id
+          organization: org?.name || extracted.organizationName, organizationId: org?._id, daija: daija?._id,
+          daijaName: extracted.daijaName, time: extracted.time, afterPrayer: extracted.afterPrayer
         });
       }
       items.push({ post, action, reasons, extracted: final, daija, org });

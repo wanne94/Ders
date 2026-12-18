@@ -37,7 +37,11 @@ describe('decide', () => {
   });
 
   test.each([
-    ['nepoznat predavač', {}, { daija: null }],
+    ['nema predavača', { daijaName: '' }, { daija: null }],
+    ['predavač samo s imenom', { daijaName: 'hafiz Safet' }, { daija: null }],
+    ['više predavača u jednom polju', { daijaName: 'Armin Jahić i Sengor Karić' }, { daija: null }],
+    ['ranije odbijen predavač', {}, { daija: null, rejectedDaija: true }],
+    ['prezime kao kod blokiranog', {}, { daija: null, blockedSurname: true }],
     ['nema grada', { city: '' }, {}],
     ['nema vremena', { time: '' }, {}],
     ['mala sigurnost', { confidence: 0.6 }, {}],
@@ -50,6 +54,42 @@ describe('decide', () => {
     const result = decide(ctx({ extracted: extracted(over), ...extra }));
     expect(result.action).toBe('review');
     expect(result.reasons.length).toBeGreaterThan(0);
+  });
+
+  test('predavač koji nije u bazi objavljuje se samo s imenom', () => {
+    expect(decide(ctx({ daija: null }))).toEqual({ action: 'publish', reasons: [] });
+  });
+
+  test('halka bez predavača objavljuje se samo kad je organizacija u bazi', () => {
+    const org = { _id: 'o1', name: 'Udruženje Krug', city: 'Ilidža' };
+    const check = (title, o) => decide(ctx({ extracted: extracted({ title, daijaName: '' }), daija: null, org: o })).action;
+    expect(check("Halka Kur'ana", org)).toBe('publish');
+    expect(check("Halka Kur'ana", null)).toBe('review');
+    expect(check('Druženje za sestre', org)).toBe('review');
+  });
+
+  test('prag sigurnosti je 0,80', () => {
+    expect(decide(ctx({ extracted: extracted({ confidence: 0.8 }) })).action).toBe('publish');
+    expect(decide(ctx({ extracted: extracted({ confidence: 0.79 }) })).action).toBe('review');
+  });
+
+  test('isti predavač u isto vrijeme, uz istu organizaciju ili temu, je duplikat', () => {
+    const check = (over, e = {}, extra = {}) => decide(ctx({
+      extracted: extracted(e), lectures: [existing({ title: 'Druga tema', time: '19:00', ...over })], ...extra
+    })).action;
+    expect(check({})).toBe('duplicate');
+    expect(check({ time: '', prayer: 'jacija' }, { time: '', afterPrayer: 'jacija' })).toBe('duplicate');
+    expect(check({ title: 'Pohod na Tebuk (3. dio)', organization: 'Alternativa', city: 'Visoko' })).toBe('duplicate');
+    expect(check({ daija: 'd9', daijaIds: ['d9', 'd1'] })).toBe('duplicate');
+    // predavač bez profila poredi se po imenu
+    expect(check({ daija: undefined, daijaName: 'hfz. Mirnes Skrijelj' }, {}, { daija: null })).toBe('duplicate');
+    // drugo ili nepoznato vrijeme, druga organizacija i tema, drugi predavač, otkazivanje
+    expect(check({ time: '09:00' })).toBe('review');
+    expect(check({ time: '' })).toBe('review');
+    expect(check({}, { time: '' })).toBe('review');
+    expect(check({ organization: 'Alternativa' })).toBe('review');
+    expect(check({ daija: 'd9' })).toBe('review');
+    expect(check({}, { cancelled: true })).toBe('review');
   });
 
   test('blokiran predavač se preskače, i kad je najava inače potpuna ili otkazana', () => {
@@ -246,6 +286,24 @@ describe('run', () => {
     expect(result.items[0]).toMatchObject({ action: 'skip', reasons: ['predavač je blokiran'] });
     expect(result.done).toEqual(['a']);
     expect(d.extract.mock.calls[0][0].daijaNames).toEqual(['Mirnes Škrijelj', 'Nurudin Bektaš']);
+  });
+
+  test('nepoznat predavač s prezimenom blokiranog čeka admina, ostali se objavljuju', async () => {
+    const snap = { ...snapshot(), blockedDaije: [{ _id: 'b1', name: 'Nurudin Bektaš' }] };
+    const action = async (daijaName) => {
+      const d = deps({ extract: jest.fn(async () => extracted({ daijaName })) });
+      return (await run({ posts: [post('a')], snapshot: snap, deps: d, confirm: true, now: NOW, maxPublish: 10 })).items[0].action;
+    };
+    expect(await action('Nuredin Bektaš')).toBe('skip');
+    expect(await action('N. Bektaš')).toBe('review');
+    expect(await action('Nurko Bektash')).toBe('review');
+    expect(await action('Aziz Makan')).toBe('publish');
+  });
+
+  test('ista najava nepoznatog predavača s drugim naslovom objavljuje se jednom', async () => {
+    const guest = (title) => extracted({ title, daijaName: 'Aziz Makan' });
+    const d = deps({ extract: jest.fn().mockResolvedValueOnce(guest('Komentar sura')).mockResolvedValueOnce(guest('Gost predavač')) });
+    expect((await go([post('a'), post('b')], d)).items.map((i) => i.action)).toEqual(['publish', 'duplicate']);
   });
 
   test('preko limita objava ide na pregled, a otkazivanje se u naslovu vidi', async () => {
