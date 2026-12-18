@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { settings, readRuns, parseArgs } = require('../scripts/auto-publish');
+const { settings, readRuns, parseArgs, termLimit } = require('../scripts/auto-publish');
 const { decide, findOrg } = require('../services/autoPublish/decide');
 const { cleanExtraction } = require('../services/scraper/extractLecture');
 const { newPosts, postKeys, downloadImageFor } = require('../services/autoPublish/posts');
@@ -358,5 +358,29 @@ describe('zastoj objave', () => {
     const fb = { pages: [{ page: 'https://fb', posts: [post] }] };
 
     expect(newPosts({ fb, seen: new Set(), now, maxAgeHours: parseArgs([]).hours })).toHaveLength(1);
+  });
+});
+
+describe('prošli termini (--past-days)', () => {
+  const now = new Date('2026-12-18T21:35:00Z');
+  const at = (date, time, pastDays, lectures = []) => decide(ctx({ extracted: extracted({ date, time }), now: termLimit(now, pastDays), lectures })).action;
+
+  test('default je 7 dana, 0 vraća staro ponašanje', () => {
+    expect(parseArgs([]).pastDays).toBe(7);
+    expect(parseArgs(['--past-days=0']).pastDays).toBe(0);
+    expect(termLimit(now, 7)).toEqual({ date: '2026-12-11', time: '00:00' });
+    expect(termLimit(now, 0)).toEqual({ date: '2026-12-18', time: '22:35' });
+    expect(termLimit(new Date('2026-01-03T10:00:00Z'), 7).date).toBe('2025-12-27');
+  });
+
+  test('objavljuje danas počele i termine do 7 dana unazad, starije preskače', () => {
+    expect(at('2026-12-18', '19:00', 7)).toBe('publish');
+    expect(at('2026-12-11', '19:00', 7)).toBe('publish');
+    expect(at('2026-12-10', '19:00', 7)).toBe('skip');
+    expect(at('2026-12-18', '19:00', 0)).toBe('skip');
+  });
+
+  test('prošlo predavanje koje je već na sajtu je duplikat', () => {
+    expect(at('2026-12-15', '19:00', 7, [existing({ date: '2026-12-15' })])).toBe('duplicate');
   });
 });

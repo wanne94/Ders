@@ -131,7 +131,6 @@ test('bez slike se pravi placeholder poster', async () => {
 
 test.each([
   [{ date: '' }, 'Datum je obavezan.'],
-  [{ date: '2000-01-01' }, 'Datum predavanja ne moze biti u proslosti.'],
   [{ date: 'sutra' }, 'Neispravan datum.']
 ])('neispravan datum %j → 400, kandidat ostaje pending', async (body, message) => {
   const c = await mk();
@@ -140,6 +139,12 @@ test.each([
   expect(res.body).toEqual({ success: false, message });
   expect(await Lecture.countDocuments()).toBe(0);
   expect((await ScrapedLecture.findById(c._id)).status).toBe('pending');
+});
+
+test('kandidat s prošlim datumom se može odobriti', async () => {
+  const c = await mk();
+  expect((await api('post', `/${c._id}/approve`).send({ date: '2000-01-01' })).status).toBe(201);
+  expect((await Lecture.findOne().lean()).date.toISOString().slice(0, 10)).toBe('2000-01-01');
 });
 
 test('greška pri spremanju vraća kandidata na pending', async () => {

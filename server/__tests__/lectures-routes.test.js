@@ -114,11 +114,16 @@ describe('organizationId pri POST i PUT', () => {
 describe('POST validacija datuma', () => {
   const post = (body) => request(app).post('/api/lectures').set('Authorization', adminToken()).send({ image: '/x.webp', ...body });
 
-  test('bez datuma i u prošlosti → 400 s porukom', async () => {
-    expect((await post({})).body).toEqual({ success: false, message: 'Datum je obavezan.' });
-    const past = await post({ date: '2000-01-01' });
-    expect(past.status).toBe(400);
-    expect(past.body.message).toBe('Datum predavanja ne moze biti u proslosti.');
+  test('bez datuma → 400 s porukom', async () => {
+    const res = await post({});
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ success: false, message: 'Datum je obavezan.' });
+  });
+
+  test('prošli datum je dozvoljen', async () => {
+    const res = await post({ title: 'Prošlo', date: '2000-01-01' });
+    expect(res.status).toBe(201);
+    expect(res.body.lecture.date.slice(0, 10)).toBe('2000-01-01');
   });
 });
 

@@ -13,7 +13,7 @@ Uključeno 2026-11-30. **Radi s lokalnog računara** (WSL). VPS cron je ugašen 
 - Log dohvata `server/scripts/auto-publish-state/fetch.log`, log objave `cron.log`. Stanje: `state.json` u istom folderu (ne brisati; ako nestane, pokrenuti `--init`, što sve dosad dohvaćeno označi kao obrađeno).
 - **Zaustavljanje objave:** `touch server/scripts/auto-publish-state/STOP` (dohvat i dalje radi). Za gašenje svega obrisati cron redove `ders-scraper`.
 - Dry-run: `node server/scripts/auto-publish.js` (ne upisuje, ali Claude API se naplaćuje).
-- Obrađuju se još neviđene objave stare do 30 dana (`--hours`, default 720), da najava ne propadne ako objava nekoliko dana stoji. Prošli termini se preskaču.
+- Obrađuju se još neviđene objave stare do 30 dana (`--hours`, default 720), da najava ne propadne ako objava nekoliko dana stoji. Termini stariji od 7 dana (`--past-days`, 0 = samo termini koji nisu počeli) se preskaču.
 - Ključ `ANTHROPIC_API_KEY` je u `server/.env.development`. Lokalni upis ide preko SSH.
 - `PATH` u cron redu mora sadržavati nvm `node`, jer ga skripte zovu po imenu. Nakon promjene verzije Node-a ažurirati redove.
 - Dohvat i objava su do 2026-12-08 bili odvojeni cron redovi s razmakom od 35 minuta. Sada objava kreće čim dohvat završi (oko 5 minuta), i kad dohvat padne. Lockovi su ostali odvojeni (`ders-scraper-fetch`, `ders-auto-publish`).
@@ -46,10 +46,15 @@ flock -n /tmp/ders-auto-publish.lock node server/scripts/backfill-past.js --from
 - Ni datum ni dan na plakatu: ručni pregled.
 - Sat ili namaz ("u 20h", "nakon jacije"): s plakata, a ako ga tamo nema, iz teksta objave.
 - Ako se plakat i tekst razlikuju: vrijedi plakat, a predavanje ide na ručni pregled.
+- Prošli termin: objavljuje se ako je u zadnjih 7 dana (od 2026-12-18), po istim pravilima i uz istu provjeru duplikata. Naredno pravilo za današnji termin važi samo uz `--past-days=0`.
 - Današnji termin: objavljuje se dok nije počeo. Za "poslije <namaza>" početak je vrijeme tog namaza s vaktija.ba; kad je prošlo, najava se preskače (`termin je prošao`). Ako vrijeme namaza nije dostupno, poslije 12:00 ide na ručni pregled.
 - Jasne najave objavljuju se same. Nejasne čekaju na `https://ders.ba/admin/scraped`, s razlogom u napomeni. Pravila su u `server/services/autoPublish/decide.js`.
+- Predavač koji nije u bazi: objavljuje se samo s imenom, bez profila; u `cron.log` piše `novi predavač bez profila: <ime>`. Na pregled ide ako je ranije odbijen, ako ima isto prezime kao blokirani ili ako ime nije jasno (nepotpuno, više osoba).
+- Halka bez predavača objavljuje se ako je organizacija u bazi.
+- Prag sigurnosti prepoznavanja je 0,80.
+- Duplikat se preskače i kad isti predavač ima isti datum i isto vrijeme (ili namaz), uz istu organizaciju ili temu. Bez poznatog vremena ide na pregled.
 - Grad: ako ga nema ni na plakatu, ni u tekstu, ni kod organizacije, uzima se iz ranijih predavanja iste adrese, samo kad adresa ima broj i sva imaju isti grad. Napomena na kandidatu to bilježi.
-- Naslov `OTKAZANO: ...` na čekanju: **ne odobravati** (nastalo bi novo predavanje), nego ručno provjeriti postojeće. Skripta ne mijenja i ne briše predavanja. Otkazivanje objavljeno nakon početka termina se preskače.
+- Naslov `OTKAZANO: ...` na čekanju: **ne odobravati** (nastalo bi novo predavanje), nego ručno provjeriti postojeće. Skripta ne mijenja i ne briše predavanja. Otkazivanje pokupljeno nakon termina također ide na čekanje, dok je termin u zadnjih 7 dana.
 - Blokirani predavači (`Daija.blocked`): najava se preskače bez kandidata u adminu, ostaje samo red `predavač je blokiran` u `cron.log`. Profil i sva njegova predavanja skriveni su s javnog prikaza, ništa se ne briše. Uključuje se na serveru, iz `server/`: `NODE_ENV=production node scripts/block-daija.js "Ime Prezime"` (ispis bez izmjena), zatim s `--confirm`; `--unblock --confirm` vraća sve.
 - Telegram kandidati u adminu nose oznaku "FB objava" (model na produkciji nema TG izvor); link vodi na `t.me`.
 - Troši `ANTHROPIC_API_KEY`, po jedan poziv za svaku novu objavu.

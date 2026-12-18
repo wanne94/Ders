@@ -127,17 +127,6 @@ export function DatePickerFixed({
     }, 100)
   }
 
-  // Calculate minimum date for calendar
-  const calendarMinDate = React.useMemo(() => {
-    if (minDate) return minDate
-    if (!isEditing) {
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      return today
-    }
-    return undefined
-  }, [minDate, isEditing])
-
   console.log('🔧 [DatePickerFixed] Render state:', {
     isOpen,
     internalDate: internalDate?.toString(),
@@ -186,10 +175,7 @@ export function DatePickerFixed({
               handleDateSelect(date)
             }}
             disabled={(date) => {
-              if (calendarMinDate) {
-                return date < calendarMinDate
-              }
-              return false
+              return minDate ? date < minDate : false
             }}
             initialFocus
             {...otherProps}

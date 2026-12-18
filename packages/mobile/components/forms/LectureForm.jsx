@@ -332,7 +332,6 @@ const LectureForm = ({ onBack, onSuccess, editMode = false, editData = null }) =
     endDate.setDate(monthEnd.getDate() + daysToAdd);
     
     const days = eachDayOfInterval({ start: startDate, end: endDate });
-    const today = startOfDay(new Date());
     
     // Bosnian month names
     const bosnianMonths = [
@@ -368,12 +367,9 @@ const LectureForm = ({ onBack, onSuccess, editMode = false, editData = null }) =
           ))}
           
           {days.map(day => {
-            const dayStart = startOfDay(day);
-            const isPastDate = isBefore(dayStart, today);
             const isCurrentMonth = isSameMonth(day, currentMonth);
             const isSelected = isSameDay(day, selectedDate);
-            // Only disable past dates when creating new lectures, not when editing
-            const isDisabled = !isCurrentMonth || (!editMode && isPastDate);
+            const isDisabled = !isCurrentMonth;
             
             return (
               <TouchableOpacity
@@ -510,17 +506,7 @@ const LectureForm = ({ onBack, onSuccess, editMode = false, editData = null }) =
     const date = new Date(year, month - 1, day);
     const isValidDate = date.getDate() === day && date.getMonth() === month - 1 && date.getFullYear() === year;
     
-    if (!isValidDate) return false;
-    
-    // Only check if the date is today or in the future when creating new lectures, not when editing
-    if (!editMode) {
-      const today = startOfDay(new Date());
-      const selectedDate = startOfDay(date);
-      return !isBefore(selectedDate, today);
-    }
-    
-    // When editing, any valid date is acceptable
-    return true;
+    return isValidDate;
   };
 
   const validateForm = () => {
@@ -533,9 +519,7 @@ const LectureForm = ({ onBack, onSuccess, editMode = false, editData = null }) =
       return false;
     }
     if (!validateDate(formData.date)) {
-      const errorMessage = editMode ? 
-        'Unesite valjan datum u formatu DD.MM.YYYY' : 
-        'Unesite valjan datum (danas ili u budućnosti) u formatu DD.MM.YYYY';
+      const errorMessage = 'Unesite valjan datum u formatu DD.MM.YYYY';
       Alert.alert('Greška', errorMessage);
       return false;
     }

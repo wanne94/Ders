@@ -28,14 +28,11 @@ function lecturerRefs({ daija, daijaIds, customSpeakers }) {
   return out;
 }
 
-// Vraća { date } ili { error }
+// Vraća { date } ili { error }. Prošli datum je dozvoljen (naknadni unos).
 function parseLectureDate(value) {
   if (!value) return { error: 'Datum je obavezan.' };
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return { error: 'Neispravan datum.' };
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (date < today) return { error: 'Datum predavanja ne moze biti u proslosti.' };
   return { date };
 }
 
